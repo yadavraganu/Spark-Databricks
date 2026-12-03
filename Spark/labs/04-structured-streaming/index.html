@@ -1,0 +1,66 @@
+<!doctype html>
+<!DOCTYPE html>
+
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/><meta content="Structured Streaming Recovery — Apache Spark practical labs" name="description"/>
+<title>Structured Streaming Recovery | Apache Spark Practical Labs</title>
+<link href="../../assets/theme.css" rel="stylesheet"/>
+<style>
+.lab-main{width:100%;max-width:none;margin:68px auto 0;padding:38px clamp(24px,3vw,58px) 84px}
+.lab-main .markdown-body>h1:first-child{margin-top:0}
+.lab-files{margin:28px 0 0;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lab-files h2{margin:0 0 12px;font-size:16px}
+.lab-files ul{display:flex;flex-wrap:wrap;gap:9px;padding:0;list-style:none;margin:0}
+.lab-files li{margin:0;padding:0}
+.lab-files a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font-size:12px}
+.lab-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:24px 0}
+.lab-card{display:block;padding:19px 20px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.lab-card:hover{border-color:var(--accent);text-decoration:none;transform:translateY(-2px)}
+.lab-card small{display:block;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.lab-card strong{display:block;margin:6px 0;font-size:17px}
+.lab-card span{display:block;color:var(--muted);font-size:13px;line-height:1.55}
+.lab-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:25px}
+.lab-nav a{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12px;font-weight:700}
+@media(max-width:700px){.lab-cards{grid-template-columns:1fr}}
+
+/* Lab reading layout polish */
+.lab-main .markdown-body > h1:first-child { margin-bottom: 26px; }
+.lab-main .markdown-body h2 { margin-top: 42px; }
+.lab-main .markdown-body p { max-width: none; }
+.lab-main .markdown-body pre { margin-top: 18px; }
+.lab-main .markdown-body li { max-width: none; }
+</style></head><body>
+<header class="topbar">
+<a class="brand" href="../../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Core Lab 04 · Practical engineering</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<main class="lab-main"><div class="lab-nav"><a href="../../index.html">← Guide library</a><a href="../index.html">All practical labs</a></div>
+<article class="markdown-body"><h1>Lab 04 — Structured Streaming: Watermark, State, and Checkpoint Recovery</h1>
+<h2>Goal</h2>
+<p>Run a bounded file-source stream in two phases using the same checkpoint. The query parses event time, deduplicates events within watermark scope, groups events into five-minute windows, and appends finalized windows to Parquet.</p>
+<h2>Run in order</h2>
+<pre><code class="language-bash">cd labs/04-structured-streaming
+python run_stream.py --phase 1
+python run_stream.py --phase 2
+pytest -q
+</code></pre>
+<p>Phase 1 writes an initial event file and then a newer event file to advance event time. Phase 2 adds an event that is intentionally older than the checkpointed watermark, followed by newer events. The same checkpoint is reused across both invocations.</p>
+<h2>Expected observations</h2>
+<ul>
+<li>The duplicate <code>e-1</code> event is counted once.</li>
+<li>A completed five-minute window for <code>u-1</code> is written after event-time progress advances far enough.</li>
+<li>The phase-2 event at <code>12:03</code> is beyond the prior five-minute watermark and should not be included in the result.</li>
+<li>The new <code>12:30</code> window is finalized after the <code>12:45</code> event advances the watermark.</li>
+<li>The <code>checkpoints/orders-stream/</code> directory records query progress/state; <code>outputs/windowed/</code> contains committed output files.</li>
+</ul>
+<p>Watermark progress is based on observed event time, not wall-clock time. Output timing can vary slightly with the micro-batch/no-data-batch progression; inspect the query progress and final output rather than assuming a fixed number of internal batches.</p>
+<h2>Reset</h2>
+<p>Delete both <code>inputs/</code>, <code>outputs/</code>, and <code>checkpoints/</code> before beginning again. Never delete or reuse a production checkpoint casually: it is part of the query's recovery state.</p>
+<h2>Scope and guarantee</h2>
+<p>This lab uses Spark's file source and Parquet file sink to teach checkpointed progress, watermark behavior, and restart. It does not claim Kafka end-to-end exactly-once effects. A production guarantee also depends on source retention/replay and sink commit/idempotency semantics. See Guide 08 and Guide 09.</p>
+<section class="lab-files"><h2>Project files</h2><ul><li><a href="run_stream.py"><code>run_stream.py</code></a></li><li><a href="tests/conftest.py"><code>tests/conftest.py</code></a></li><li><a href="tests/test_streaming.py"><code>tests/test_streaming.py</code></a></li></ul></section></article></main>
+<script defer="" src="../../assets/app.js"></script></body></html>

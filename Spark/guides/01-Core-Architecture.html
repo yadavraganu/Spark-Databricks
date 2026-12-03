@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Apache Spark Core Architecture — Apache Spark technical guide" name="description"/>
+<title>Apache Spark Core Architecture | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a aria-current="page" class="active" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="01-apache-spark-core-architecture">Apache Spark Core Architecture</h1><blockquote>
+<p><strong>Related guides:</strong> <a href="02-RDDs-DataFrames-Datasets.html">Data APIs</a>, <a href="03-Partitioning-Shuffling.html">partitioning and shuffle</a>, <a href="04-Joins.html">joins</a>, <a href="07-Spark-SQL-Catalyst-Internals.html">SQL internals</a>, <a href="10-Cluster-Resource-Tuning.html">cluster sizing</a>.</p>
+</blockquote>
+
+
+<h2 id="1-the-big-picture">1. The Big Picture</h2>
+<p>Spark is a <strong>distributed data-parallel execution engine</strong>. You describe a computation as a graph of transformations over immutable, partitioned datasets; Spark breaks that graph into stages and tasks, ships tasks to executor processes running across a cluster, moves data between them when necessary (shuffles), and recovers from failures by recomputing lost pieces.</p>
+<pre><code>                         ┌──────────────────────────────────────────────┐
+  your code ──────────►  │                 DRIVER (JVM)                 │
+ (PySpark/Scala/SQL)     │  SparkSession/SparkContext                   │
+                         │  DAGScheduler → TaskScheduler → Backend      │
+                         │  BlockManagerMaster, MapOutputTracker, UI ...│
+                         └───────────┬──────────────────────────────────┘
+                                     │ asks for resources / sends tasks (RPC)
+                      ┌──────────────▼──────────────┐
+                      │       CLUSTER MANAGER       │   Standalone | YARN | Kubernetes
+                      └──────────────┬──────────────┘   (launches executor processes)
+          ┌──────────────────────────┼──────────────────────────┐
+   ┌──────▼───────┐           ┌──────▼───────┐           ┌──────▼───────┐
+   │ EXECUTOR JVM │◄─shuffle─►│ EXECUTOR JVM │◄─shuffle─►│ EXECUTOR JVM │
+   │ tasks, cache │           │ tasks, cache │           │ tasks, cache │
+   │ BlockManager │           │ BlockManager │           │ BlockManager │
+   └──────────────┘           └──────────────┘           └──────────────┘
+</code></pre>
+<p>Three roles, one rule of thumb: <strong>the driver plans and coordinates, executors compute and hold data, the cluster manager provides and tracks resources.</strong> Everything else in this guide elaborates how they interact.</p>
+<p><strong>Spark vs. Classic MapReduce</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>MapReduce</th>
+<th>Spark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Execution model</td>
+<td>Fixed map → shuffle → reduce, each job writes to storage</td>
+<td>Arbitrary DAG of stages; pipelines operators in memory within a stage</td>
+</tr>
+<tr>
+<td>Intermediate data</td>
+<td>Written to distributed storage between jobs</td>
+<td>Kept in memory/local disk; shuffle files only at stage boundaries</td>
+</tr>
+<tr>
+<td>Process lifetime</td>
+<td>New JVM per task (historically)</td>
+<td>Long-lived executors reused across tasks and jobs</td>
+</tr>
+<tr>
+<td>Iteration / reuse</td>
+<td>Re-read from storage each pass</td>
+<td>Cache datasets in memory across actions</td>
+</tr>
+<tr>
+<td>Programming model</td>
+<td>Low-level map/reduce functions</td>
+<td>Rich APIs (SQL, DataFrame, RDD, streaming, ML) over one engine</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-design-principles-behind-the-architecture">2. Design Principles Behind the Architecture</h2>
+<ol>
+<li><strong>Immutable, partitioned datasets.</strong> Data is split into partitions that are processed independently; datasets are never modified in place, only transformed into new ones. This makes parallelism simple and recovery possible.</li>
+<li><strong>Lazy evaluation.</strong> Transformations only <em>describe</em> work; nothing executes until an action. This lets Spark see the whole computation, optimize it, and pipeline operators.</li>
+<li><strong>Lineage-based fault tolerance.</strong> Each dataset records how it was derived. A lost partition is rebuilt by re-running its recipe, rather than by replicating all data.</li>
+<li><strong>Coarse-grained operations.</strong> Transformations apply the same function to whole datasets or partitions, so the engine tracks lineage per partition, not per record.</li>
+<li><strong>Pipelining within stages, materialization at shuffles.</strong> Narrow operations run back-to-back in one pass over each partition; only wide operations force data to be written and redistributed.</li>
+<li><strong>Move computation to data.</strong> The scheduler prefers to run tasks where their input already lives (locality).</li>
+<li><strong>Coarse-grained resource model.</strong> Executors are long-lived processes that live for the whole application and run many tasks, instead of launching a process per task.</li>
+<li><strong>One engine, many front-ends.</strong> SQL, DataFrames, Datasets, RDDs, streaming, and ML libraries all compile down to the same scheduler and task model.</li>
+</ol>
+<h2 id="3-the-components-driver-executors-cluster-manager">3. The Components: Driver, Executors, Cluster Manager</h2>
+<h3 id="31-the-driver">3.1 The driver</h3>
+<p>The process that runs your application's <code>main()</code> (or notebook/session) and owns the application's control plane:</p>
+<ul>
+<li>Creates the <code>SparkSession</code>/<code>SparkContext</code>.</li>
+<li>Turns your code into a logical/physical plan, then a DAG of <strong>stages</strong>, then <strong>tasks</strong>.</li>
+<li>Negotiates with the cluster manager for executors.</li>
+<li>Schedules tasks onto executors, tracks their status, handles retries.</li>
+<li>Holds metadata: where each shuffle output lives, where each cached block lives, accumulators, broadcast sources, the Web UI state.</li>
+<li>Collects results of actions like <code>collect()</code>.</li>
+</ul>
+<p><strong>The driver is a single point of failure for the application.</strong> If it dies, the application dies (batch) or must be restarted (streaming resumes from its checkpoint).</p>
+<h3 id="32-executors">3.2 Executors</h3>
+<p>JVM processes (one per executor, launched on worker nodes) that:</p>
+<ul>
+<li>Run <strong>tasks</strong> assigned by the driver, in a thread pool sized by the executor's core count.</li>
+<li>Store <strong>data</strong>: cached/persisted partitions and shuffle outputs, via the local <code>BlockManager</code>.</li>
+<li>Serve data to other executors during shuffles and block fetches.</li>
+<li>Send <strong>heartbeats</strong> and task metrics to the driver.</li>
+<li>Are <strong>long-lived</strong>: allocated for the application (or scaled dynamically), reused across jobs.</li>
+</ul>
+<p>For PySpark, an executor additionally spawns <strong>Python worker processes</strong> for Python UDFs/<code>mapPartitions</code>-style code (§17).</p>
+<h3 id="33-cluster-manager">3.3 Cluster manager</h3>
+<p>A service that owns machines and hands out resources. Spark talks to it through a pluggable scheduler backend:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cluster manager</th>
+<th>What it allocates</th>
+<th>Launches executors as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Local</strong> (no real cluster)</td>
+<td>Threads in one JVM</td>
+<td>In-process executor</td>
+</tr>
+<tr>
+<td><strong>Standalone</strong></td>
+<td>Cores/memory on Spark worker daemons</td>
+<td>Processes started by workers</td>
+</tr>
+<tr>
+<td><strong>YARN</strong></td>
+<td>Containers</td>
+<td>Containers launched by NodeManagers</td>
+</tr>
+<tr>
+<td><strong>Kubernetes</strong></td>
+<td>Pods</td>
+<td>Executor pods created by the driver via the K8s API</td>
+</tr>
+</tbody>
+</table></div>
+<p>(Apache Mesos support has been removed from recent Spark releases.)</p>
+<h3 id="34-responsibilities-at-a-glance">3.4 Responsibilities at a glance</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Driver</th>
+<th>Executor</th>
+<th>Cluster manager</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plan the computation (DAG, stages)</td>
+<td>✔</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Schedule tasks</td>
+<td>✔</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Run tasks, process data</td>
+<td></td>
+<td>✔</td>
+<td></td>
+</tr>
+<tr>
+<td>Hold cached data and shuffle files</td>
+<td>metadata only</td>
+<td>✔ (data)</td>
+<td></td>
+</tr>
+<tr>
+<td>Allocate/launch executors</td>
+<td>requests</td>
+<td></td>
+<td>✔</td>
+</tr>
+<tr>
+<td>Enforce container/pod limits</td>
+<td></td>
+<td></td>
+<td>✔</td>
+</tr>
+<tr>
+<td>Detect executor death</td>
+<td>via heartbeats/RPC</td>
+<td></td>
+<td>via node/container monitoring</td>
+</tr>
+<tr>
+<td>Serve the Web UI</td>
+<td>✔</td>
+<td></td>
+<td>(proxy only)</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="4-inside-the-driver">4. Inside the Driver</h2>
+<p>Everything the driver needs is wired together in the <code>SparkContext</code> and its <code>SparkEnv</code>. The main internals:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DAGScheduler</strong></td>
+<td>High-level, stage-oriented scheduler: builds the stage DAG from RDD lineage, submits stages in dependency order, handles stage-level failures (e.g., lost shuffle output), reports job completion. Runs on a single event-loop thread.</td>
+</tr>
+<tr>
+<td><strong>TaskScheduler</strong> (<code>TaskSchedulerImpl</code>)</td>
+<td>Low-level, task-oriented scheduler: takes a <strong>TaskSet</strong> per stage attempt, matches tasks to free executor slots (locality-aware), retries failed tasks, drives speculation and exclusion.</td>
+</tr>
+<tr>
+<td><strong>SchedulerBackend</strong></td>
+<td>Adapter to the cluster manager (<code>CoarseGrainedSchedulerBackend</code> and its Standalone/YARN/Kubernetes/Local variants): tracks registered executors, sends <code>LaunchTask</code> messages, receives status updates.</td>
+</tr>
+<tr>
+<td><strong>TaskSetManager</strong></td>
+<td>Per-stage-attempt bookkeeping inside the TaskScheduler: pending tasks, locality levels, failure counts, speculation candidates.</td>
+</tr>
+<tr>
+<td><strong>BlockManagerMaster</strong></td>
+<td>Driver-side registry of which executor holds which cached/broadcast blocks.</td>
+</tr>
+<tr>
+<td><strong>MapOutputTrackerMaster</strong></td>
+<td>Registry of where each shuffle map output lives; reducers query it to find their input.</td>
+</tr>
+<tr>
+<td><strong>ExecutorAllocationManager</strong></td>
+<td>Implements dynamic allocation (scale up/down requests).</td>
+</tr>
+<tr>
+<td><strong>OutputCommitCoordinator</strong></td>
+<td>Ensures only one task attempt commits output per partition.</td>
+</tr>
+<tr>
+<td><strong>LiveListenerBus</strong></td>
+<td>Asynchronous event bus feeding the UI, event log, metrics, and custom listeners.</td>
+</tr>
+<tr>
+<td><strong>HeartbeatReceiver</strong></td>
+<td>Tracks executor heartbeats; declares executors lost on timeout.</td>
+</tr>
+<tr>
+<td><strong>ContextCleaner</strong></td>
+<td>Garbage-collects unreferenced shuffles, RDD blocks, broadcasts, accumulators.</td>
+</tr>
+<tr>
+<td><strong>SparkUI / REST</strong></td>
+<td>Web UI and API.</td>
+</tr>
+<tr>
+<td><strong>RpcEnv</strong></td>
+<td>Netty-based RPC system used for all driver↔executor messages.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The driver is deliberately <strong>thin on data, heavy on metadata</strong>: it tracks partitions, locations, and task state — not the data itself (except for results you explicitly collect and data you broadcast).</p>
+<hr/>
+<h2 id="5-inside-an-executor">5. Inside an Executor</h2>
+<p>A launched executor process (<code>CoarseGrainedExecutorBackend</code>) registers with the driver and then runs an <code>Executor</code> object containing:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Task thread pool</strong></td>
+<td>Each running task occupies one thread (threads named like "Executor task launch worker"). The <em>scheduler</em> limits concurrency to <code>cores ÷ spark.task.cpus</code> tasks per executor; the pool just runs what it is given.</td>
+</tr>
+<tr>
+<td><strong>TaskRunner</strong></td>
+<td>Deserializes a task (its function and RDD/plan) and its dependencies (jars/files), runs it, serializes and returns the result.</td>
+</tr>
+<tr>
+<td><strong>BlockManager</strong></td>
+<td>Stores blocks: cached RDD/DataFrame partitions, broadcast pieces, shuffle blocks. Memory store + disk store; fetches remote blocks through a block transfer service.</td>
+</tr>
+<tr>
+<td><strong>Shuffle machinery</strong></td>
+<td>Writes map outputs to local disk files; serves them to reducers (directly or through the external shuffle service).</td>
+</tr>
+<tr>
+<td><strong>MemoryManager</strong></td>
+<td>The unified memory manager splitting execution vs. storage memory (see the memory guide).</td>
+</tr>
+<tr>
+<td><strong>Heartbeater</strong></td>
+<td>Periodically reports liveness and metrics to the driver (<code>spark.executor.heartbeatInterval</code>).</td>
+</tr>
+<tr>
+<td><strong>MapOutputTracker (worker side)</strong></td>
+<td>Caches shuffle-output locations fetched from the driver.</td>
+</tr>
+<tr>
+<td><strong>Plugin hooks</strong></td>
+<td>Executor plugins for custom metrics/init.</td>
+</tr>
+</tbody>
+</table></div>
+<p>An executor knows nothing about your whole program; it only runs the tasks it is handed and holds the blocks assigned to it.</p>
+<hr/>
+<h2 id="6-sparkcontext-and-sparksession">6. SparkContext and SparkSession</h2>
+<h3 id="61-sparkcontext">6.1 SparkContext</h3>
+<p>The original entry point and the <strong>connection to the cluster</strong>: it owns the scheduler stack above, the broadcast/accumulator machinery, and the RDD API (<code>parallelize</code>, <code>textFile</code>, <code>broadcast</code>, <code>accumulator</code>). <strong>A Spark application should have one active <code>SparkContext</code> per JVM.</strong> Multiple simultaneous contexts are unsupported by default and require an explicit opt-in; they are not a normal application design. <code>SparkSession.builder.getOrCreate()</code> reuses the existing session/context where possible. It exposes <code>statusTracker()</code>, <code>setLogLevel</code>, <code>setJobGroup</code>/<code>setJobDescription</code>, <code>setCheckpointDir</code>, and so on.</p>
+<h3 id="62-sparksession">6.2 SparkSession</h3>
+<p>The <strong>unified entry point since Spark 2.0</strong> for DataFrames, Datasets, SQL, streaming, and catalog access. It <em>wraps</em> a <code>SparkContext</code> and adds two layers of state:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Scope</th>
+<th>Contains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SharedState</strong></td>
+<td>Shared by all sessions in the application</td>
+<td>The <code>SparkContext</code>, external catalog (Hive metastore or in-memory), cache manager, global temp views, SQL listeners</td>
+</tr>
+<tr>
+<td><strong>SessionState</strong></td>
+<td>Per session</td>
+<td>SQL configuration, temporary views, UDF/function registry, the analyzer and optimizer instances, session catalog</td>
+</tr>
+</tbody>
+</table></div>
+<p>Practical consequences:</p>
+<ul>
+<li><code>SparkSession.builder.getOrCreate()</code> returns the existing session if one exists; configuration passed to the builder after the context started may be <strong>ignored for static/core settings</strong> (executor memory, master, etc.) while session-level SQL configs still apply.</li>
+<li><code>spark.newSession()</code> gives you an isolated <strong>session</strong> (own SQL conf and temp views) that shares the same <code>SparkContext</code>, executors, and cache. Multi-tenant servers (e.g., Thrift server, notebooks) rely on this.</li>
+<li><code>spark.conf.set(...)</code> changes <strong>session</strong> SQL configuration at runtime; it cannot change resource settings of already-launched executors.</li>
+<li><code>spark.sparkContext</code> gives access to the context; <code>spark.stop()</code> stops the context for everyone.</li>
+</ul>
+<pre data-language="python"><code class="language-python">from pyspark.sql import SparkSession
+
+spark = (SparkSession.builder
+         .appName("core-architecture-demo")
+         .config("spark.sql.shuffle.partitions", "64")     # session SQL conf — applies
+         .getOrCreate())
+
+sc = spark.sparkContext
+print(sc.master, sc.applicationId, sc.defaultParallelism)
+</code></pre>
+<hr/>
+<h2 id="7-data-abstractions-rdd-dataframe-dataset">7. Data Abstractions: RDD, DataFrame, Dataset</h2>
+<h3 id="71-rdd-the-foundation">7.1 RDD — the foundation</h3>
+<p>A <strong>Resilient Distributed Dataset</strong> is an immutable, partitioned collection defined by five properties:</p>
+<ol>
+<li>A <strong>list of partitions</strong></li>
+<li>A <strong>compute function</strong> for each partition</li>
+<li>A list of <strong>dependencies</strong> on parent RDDs (the lineage)</li>
+<li>An optional <strong>partitioner</strong> (for key-value RDDs: how keys map to partitions)</li>
+<li>Optional <strong>preferred locations</strong> per partition (for locality)</li>
+</ol>
+<p>Everything else — fault tolerance, scheduling, locality, stage splitting — falls out of these five properties.</p>
+<h3 id="72-dataframe-and-dataset">7.2 DataFrame and Dataset</h3>
+<ul>
+<li>A <strong>DataFrame</strong> is a distributed table with a schema, represented as a <strong>logical plan</strong> (a tree of relational operators). It is <em>not</em> executed directly: Catalyst optimizes it, produces a physical plan, and that plan is ultimately executed as <strong>RDDs of internal binary rows</strong>. So the RDD/stage/task machinery in this guide is exactly what runs your DataFrame code.</li>
+<li>A <strong>Dataset[T]</strong> (Scala/Java only) adds compile-time typing via encoders. In PySpark, only DataFrames exist.</li>
+<li>SQL strings, DataFrame calls, and Dataset operations all converge on the same plan representation (see the SQL &amp; Catalyst guide).</li>
+</ul>
+<h3 id="73-when-each-matters">7.3 When each matters</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>API</th>
+<th>Use</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DataFrame/SQL</td>
+<td>Almost everything</td>
+<td>Optimizer, codegen, columnar formats, pushdown</td>
+</tr>
+<tr>
+<td>RDD</td>
+<td>Custom partitioning/low-level control, unstructured data, legacy code</td>
+<td>No Catalyst optimization; Python RDD code runs row-by-row in Python workers</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="8-lazy-evaluation-transformations-and-actions">8. Lazy Evaluation, Transformations, and Actions</h2>
+<ul>
+<li><strong>Transformations</strong> (<code>map</code>, <code>filter</code>, <code>select</code>, <code>join</code>, <code>groupBy</code>, …) return a new dataset and only extend the lineage/plan. No data moves; no job runs.</li>
+<li><strong>Actions</strong> (<code>count</code>, <code>collect</code>, <code>take</code>, <code>show</code>, <code>write</code>, <code>foreach</code>, <code>saveAsTextFile</code>, …) force evaluation: each action submits <strong>one or more jobs</strong>.</li>
+</ul>
+<pre data-language="python"><code class="language-python">rdd = sc.textFile("logs/")                # transformation: nothing read yet
+errs = rdd.filter(lambda l: "ERROR" in l) # still lazy
+n = errs.count()                          # ACTION → a job runs now
+</code></pre>
+<p>Why laziness matters architecturally:</p>
+<ul>
+<li>The whole computation is visible before running, so Spark can <strong>pipeline operators</strong> and (for SQL) <strong>optimize across steps</strong> (pushdown, pruning, join selection).</li>
+<li><strong>Recomputation is the default.</strong> Every action re-runs the lineage from the sources unless data is cached/persisted or shuffle files exist. Two actions on the same uncached DataFrame read and compute twice.</li>
+<li><strong>Errors surface late:</strong> a bad transformation fails at the action, not where you wrote it. Use job descriptions to map UI jobs back to code.</li>
+</ul>
+<p><strong>One action can create several jobs.</strong> Examples: <code>orderBy</code> needs range boundaries and may run a <strong>sampling job</strong> first; <code>show()</code>/<code>take()</code>/<code>limit</code> scan partitions <strong>incrementally</strong> (starting with one partition and scaling up if more rows are needed); a broadcast join runs a job to build the broadcast side; with AQE, each shuffle "query stage" is materialized as its own job before the next stage is planned.</p>
+<hr/>
+<h2 id="9-dependencies-narrow-vs-wide">9. Dependencies: Narrow vs. Wide</h2>
+<p>Dependencies between RDDs (and between stages of a plan) determine <strong>how data flows and where stages split</strong>.</p>
+<h3 id="91-narrow-dependencies">9.1 Narrow dependencies</h3>
+<p>Each child partition depends on a <strong>small, fixed set of parent partitions</strong> (usually one). No data needs to move between executors; the child partition can be computed from local parent data, <strong>pipelined in the same task</strong>.</p>
+<ul>
+<li>Examples: <code>map</code>, <code>filter</code>, <code>flatMap</code>, <code>mapPartitions</code>, <code>select</code>/<code>withColumn</code>, <code>union</code>, <code>coalesce</code> (without shuffle), <code>sample</code>, a join of two datasets that are already <strong>co-partitioned</strong> with the same partitioner.</li>
+<li>Recovery: a lost child partition needs only its few parent partitions recomputed.</li>
+</ul>
+<h3 id="92-wide-shuffle-dependencies">9.2 Wide (shuffle) dependencies</h3>
+<p>A child partition may depend on <strong>many or all parent partitions</strong>; records must be <strong>redistributed by key</strong> across the cluster.</p>
+<ul>
+<li>Examples: <code>groupBy</code>/<code>groupByKey</code>/<code>reduceByKey</code>/<code>aggregateByKey</code>, non-broadcast <code>join</code>/<code>cogroup</code>, <code>distinct</code>, <code>repartition</code>, <code>sortBy</code>/<code>orderBy</code>, <code>repartitionByRange</code>, window functions with partitioning, <code>intersect</code>/<code>except</code>.</li>
+<li>Cost: serialize + write to local disk (map side), fetch over the network (reduce side), deserialize; plus a <strong>barrier</strong> — the next stage cannot start until all map tasks finish.</li>
+<li>Recovery: losing shuffle output can require recomputing many parent partitions.</li>
+</ul>
+<h3 id="93-impact-on-execution">9.3 Impact on execution</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Narrow</th>
+<th>Wide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stage boundary</td>
+<td>No (same stage)</td>
+<td><strong>Yes</strong> (new stage)</td>
+</tr>
+<tr>
+<td>Data movement</td>
+<td>None</td>
+<td>Network + disk</td>
+</tr>
+<tr>
+<td>Pipelining</td>
+<td>Fused into one task per partition</td>
+<td>Map side and reduce side are separate tasks in separate stages</td>
+</tr>
+<tr>
+<td>Parallelism determined by</td>
+<td>Parent partition count</td>
+<td>Shuffle partition count / partitioner</td>
+</tr>
+<tr>
+<td>Fault-recovery cost</td>
+<td>Low</td>
+<td>Higher (needs map outputs)</td>
+</tr>
+<tr>
+<td>Tuning levers</td>
+<td>Partition size, UDF cost</td>
+<td>Shuffle volume, partition count, skew, join strategy</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A key optimization idea:</strong> reduce <em>what</em> crosses a wide dependency. <code>reduceByKey</code>/<code>aggregateByKey</code> pre-combine values on the map side ("map-side combine") before the shuffle; <code>groupByKey</code> ships every record. In SQL, partial aggregation, filter/projection pushdown, and broadcast joins all exist to shrink or eliminate shuffles.</p>
+<hr/>
+<h2 id="10-the-execution-hierarchy-application-job-stage-task">10. The Execution Hierarchy: Application → Job → Stage → Task</h2>
+<pre><code>APPLICATION  (one SparkContext/SparkSession; one driver; set of executors)
+  └── JOB        (triggered by one action)
+        └── STAGE   (a set of tasks that can run the same code in parallel; split at shuffles)
+              └── TASK   (work on ONE partition, run by ONE executor thread)
+</code></pre>
+<h3 id="101-definitions">10.1 Definitions</h3>
+<ul>
+<li><strong>Application:</strong> everything that runs under one <code>SparkContext</code>. Has an ID (<code>application_...</code>/<code>app-...</code>), a driver, and executors.</li>
+<li><strong>Job:</strong> the work triggered by <strong>one action</strong>. Has a final stage and the lineage of stages needed to produce it.</li>
+<li><strong>Stage:</strong> a group of tasks that perform the <strong>same computation</strong> on different partitions and require <strong>no shuffle in between</strong>. Stage boundaries occur at shuffle dependencies. Two types:
+<ul>
+<li><strong>ShuffleMapStage</strong>: its tasks (<code>ShuffleMapTask</code>) write shuffle output for a downstream stage.</li>
+<li><strong>ResultStage</strong>: the last stage; its tasks (<code>ResultTask</code>) compute the action's result (e.g., count a partition and return it to the driver, or write a partition's files).</li>
+</ul>
+</li>
+<li><strong>Task:</strong> the smallest unit of work: one partition, one executor thread. A stage with <em>N</em> output partitions has <em>N</em> tasks (a ShuffleMapStage: one per partition of its map-side RDD; a ResultStage: one per partition being computed).</li>
+</ul>
+<h3 id="102-relationships-and-counts">10.2 Relationships and counts</h3>
+<ul>
+<li>Stages in a job ≈ <strong>(number of shuffle dependencies on the path) + 1</strong>, though stages feeding multiple consumers, and <strong>skipped</strong> stages (shuffle files from an earlier job still exist), change what you see in the UI.</li>
+<li><strong>Tasks per stage = partitions of the stage's final RDD.</strong> Parallelism per stage is therefore a <em>partitioning</em> decision, not a stage decision.</li>
+<li><strong>Concurrent tasks = executors × cores per executor</strong> (divided by <code>spark.task.cpus</code>). If a stage has more tasks than slots, they run in <strong>waves</strong>.</li>
+<li>Stage attempts: a stage can be re-submitted (a new <em>attempt</em>) after failures like lost shuffle data; tasks inside have their own attempts.</li>
+</ul>
+<h3 id="103-why-stages-exist">10.3 Why stages exist</h3>
+<p>A stage is the largest unit that can run <strong>without coordination</strong>: all its tasks are independent, can be pipelined end to end within each partition, and can be scheduled in any order. The shuffle between stages is the one point where tasks need each other's output, so the scheduler runs parent stages first and releases child stages when all map outputs are registered.</p>
+<hr/>
+<h2 id="11-dag-scheduler-vs-task-scheduler">11. DAG Scheduler vs. Task Scheduler</h2>
+<p>Spark's scheduling is deliberately split into two layers with different responsibilities.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><strong>DAGScheduler</strong></th>
+<th><strong>TaskScheduler</strong> (<code>TaskSchedulerImpl</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Level</td>
+<td>Stage / job</td>
+<td>Task</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Jobs (an RDD + function + partitions to compute)</td>
+<td><strong>TaskSets</strong> (one per stage attempt)</td>
+</tr>
+<tr>
+<td>Core work</td>
+<td>Builds the stage DAG from lineage; finds missing parent stages; decides what to run in what order</td>
+<td>Matches pending tasks to free executor slots; applies locality; retries failed tasks</td>
+</tr>
+<tr>
+<td>Knows about</td>
+<td>RDD dependencies, shuffle outputs (via MapOutputTracker), cached partitions, preferred locations</td>
+<td>Executors, free cores, locality levels, task attempts/failures, scheduling pools</td>
+</tr>
+<tr>
+<td>Failure handling</td>
+<td><strong>Stage-level</strong>: <code>FetchFailed</code> → mark lost map outputs, resubmit the map stage, then the reduce stage; stage attempt limits (<code>spark.stage.maxConsecutiveAttempts</code>)</td>
+<td><strong>Task-level</strong>: retry up to <code>spark.task.maxFailures</code>; exclude bad executors/nodes; speculative duplicates</td>
+</tr>
+<tr>
+<td>Threading</td>
+<td>One event-loop thread (events: <code>JobSubmitted</code>, <code>CompletionEvent</code>, <code>ExecutorLost</code>, …)</td>
+<td>Called from RPC threads and a revive timer</td>
+</tr>
+<tr>
+<td>Cluster awareness</td>
+<td>None (cluster-agnostic)</td>
+<td>Via <code>SchedulerBackend</code></td>
+</tr>
+<tr>
+<td>Output</td>
+<td><code>TaskSet</code>s handed to the TaskScheduler; job success/failure to the caller</td>
+<td>Task launches to executors; task status events back to DAGScheduler</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Interaction in one line:</strong> the DAGScheduler decides <strong>what</strong> must run and <strong>in which order</strong>; the TaskScheduler decides <strong>where and when</strong> each task runs and <strong>retries</strong> it; the SchedulerBackend sends it to the cluster.</p>
+<pre><code>Action ─► DAGScheduler ──TaskSet──► TaskScheduler ──offers/launch──► SchedulerBackend ──RPC──► Executors
+              ▲                          │  ▲                                                      │
+              │   task completion /      │  └───────────── resource offers (free slots) ───────────┘
+              └─── failure events ───────┘ ◄──────────────────── task status updates ──────────────┘
+</code></pre>
+<hr/>
+<h2 id="12-the-life-of-a-job-end-to-end">12. The Life of a Job, End to End</h2>
+<h3 id="121-from-action-to-results">12.1 From action to results</h3>
+<ol>
+<li><strong>Action invoked</strong> (<code>df.write...</code>, <code>rdd.count()</code>). <code>SparkContext.runJob</code> forwards to the DAGScheduler, posting a <code>JobSubmitted</code> event.</li>
+<li><strong>Stage graph creation.</strong> The DAGScheduler creates the final <strong>ResultStage</strong> and walks the RDD lineage backward: wherever it meets a <strong>ShuffleDependency</strong>, it creates (or reuses) a <strong>ShuffleMapStage</strong> for the parent. Narrow chains stay inside one stage.</li>
+<li><strong>Submit in dependency order.</strong> It submits the final stage, which first submits any <strong>missing parent stages</strong> (stages whose shuffle output isn't already registered) — recursively, parents first.</li>
+<li><strong>Create tasks.</strong> For a stage that's ready, it determines which partitions need computing, computes <strong>preferred locations</strong> for each (cached block locations, input split hosts, shuffle output locations), and creates one task per partition. The stage's RDD and function are <strong>serialized once</strong> (shipped as a broadcast) and referenced by every task.</li>
+<li><strong>Hand to the TaskScheduler</strong> as a <code>TaskSet</code>. The TaskScheduler wraps it in a <code>TaskSetManager</code>, placed in a scheduling pool (FIFO or FAIR).</li>
+<li><strong>Resource offers.</strong> The SchedulerBackend offers the TaskScheduler the list of free slots (one per free core) across registered executors; the TaskScheduler assigns tasks to offers, honoring <strong>locality</strong> (waiting up to <code>spark.locality.wait</code> for a better placement before relaxing).</li>
+<li><strong>Launch.</strong> The backend serializes each <code>TaskDescription</code> and sends a <code>LaunchTask</code> RPC to the chosen executor.</li>
+<li><strong>Execute.</strong> The executor's <code>TaskRunner</code> deserializes the task and runs it over its partition: for a ShuffleMapTask it computes the partition and <strong>writes shuffle files</strong> partitioned by the downstream partitioner; for a ResultTask it computes the partition and produces a result.</li>
+<li><strong>Report.</strong> The executor sends a status update:
+<ul>
+<li><strong>Small results</strong> (≤ <code>spark.task.maxDirectResultSize</code>, 1 MiB by default) go directly in the message.</li>
+<li><strong>Larger results</strong> are stored in the executor's BlockManager and the driver fetches them (an <em>indirect</em> result).</li>
+<li>Total collected result size is capped by <code>spark.driver.maxResultSize</code>.</li>
+</ul>
+</li>
+<li><strong>Bookkeeping.</strong> The TaskSetManager marks the task done; the DAGScheduler is told (<code>CompletionEvent</code>). For a ShuffleMapTask, the <strong>output location is registered with the MapOutputTracker</strong>.</li>
+<li><strong>Advance.</strong> When every task of a ShuffleMapStage completes, its outputs are complete; child stages whose parents are all done are submitted. Reduce-side tasks then query the MapOutputTracker to find and fetch their input blocks.</li>
+<li><strong>Finish.</strong> When all partitions of the ResultStage are done, the job completes and control returns to the caller (or the exception is thrown).</li>
+</ol>
+<h3 id="122-failure-paths-inside-this-flow">12.2 Failure paths inside this flow</h3>
+<ul>
+<li><strong>Task throws</strong> → TaskScheduler retries (another executor if possible) up to <code>maxFailures</code>; then the stage and job fail.</li>
+<li><strong>Executor lost</strong> → its running tasks are rescheduled; its registered shuffle outputs and cached blocks are removed from tracking.</li>
+<li><strong>FetchFailed</strong> (a reducer can't fetch map output) → DAGScheduler marks the output lost, <strong>resubmits the map stage</strong> for the missing partitions, then retries the reduce stage.</li>
+<li><strong>Driver lost</strong> → the application ends.</li>
+</ul>
+<h3 id="123-application-lifecycle">12.3 Application lifecycle</h3>
+<pre><code>spark-submit / session start
+   └─► driver process starts → creates SparkContext
+          └─► registers with cluster manager, requests executors
+                 └─► cluster manager launches executors → they register with the driver
+                        └─► [jobs run: actions → stages → tasks → results] (repeat)
+                               └─► spark.stop() / main() returns
+                                      └─► executors released, UI/event log finalized
+</code></pre>
+<p>Dynamic allocation can add and remove executors during the middle part; fixed allocation holds them throughout.</p>
+<hr/>
+<h2 id="13-task-scheduling-details-locality-pools-speculation">13. Task Scheduling Details: Locality, Pools, Speculation</h2>
+<h3 id="131-data-locality-levels">13.1 Data locality levels</h3>
+<p>Preference order (best → worst):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PROCESS_LOCAL</code></td>
+<td>Data is in the same executor JVM (e.g., cached block)</td>
+</tr>
+<tr>
+<td><code>NODE_LOCAL</code></td>
+<td>Data is on the same node (local disk/HDFS block, another executor on the node)</td>
+</tr>
+<tr>
+<td><code>NO_PREF</code></td>
+<td>No preference (data equally accessible, e.g., object storage)</td>
+</tr>
+<tr>
+<td><code>RACK_LOCAL</code></td>
+<td>Same rack</td>
+</tr>
+<tr>
+<td><code>ANY</code></td>
+<td>Anywhere</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Delay scheduling:</strong> if no slot is available at the best level, the scheduler waits (<code>spark.locality.wait</code>, default 3 s, with per-level overrides) before degrading to the next level — trading a little latency for avoiding network transfers. With disaggregated storage (object stores), data locality is mostly irrelevant for scans, and waiting just adds delay.</p>
+<h3 id="132-scheduling-pools">13.2 Scheduling pools</h3>
+<p>Within one application, jobs from concurrent threads compete for slots. <code>spark.scheduler.mode=FIFO</code> (default) favors earlier jobs; <code>FAIR</code> shares slots across jobs/pools with weights and minimum shares. Cross-application sharing is the cluster manager's job (queues, quotas).</p>
+<h3 id="133-task-retries-exclusion-speculation">13.3 Task retries, exclusion, speculation</h3>
+<ul>
+<li><strong>Retries:</strong> up to <code>spark.task.maxFailures</code> (default 4) attempts per task.</li>
+<li><strong>Exclusion:</strong> optionally stop scheduling onto repeatedly failing executors/nodes (<code>spark.excludeOnFailure.*</code>).</li>
+<li><strong>Speculation:</strong> optionally launch duplicate copies of slow tasks; first to finish wins; commit coordination ensures a single output (see the fault-tolerance guide).</li>
+</ul>
+<h3 id="134-barrier-execution-mode">13.4 Barrier execution mode</h3>
+<p>For workloads needing <strong>gang scheduling</strong> (e.g., distributed ML training where all workers must start together and communicate), <code>rdd.barrier()</code> marks a stage as a <em>barrier stage</em>: all its tasks are launched simultaneously or not at all, tasks can synchronize via <code>BarrierTaskContext</code>, and a failure restarts the whole stage. It requires enough free slots for every task at once.</p>
+<hr/>
+<h2 id="14-shuffle-architecture-overview">14. Shuffle Architecture (Overview)</h2>
+<p>Detailed treatment is in the partitioning &amp; shuffling guide; the architectural picture:</p>
+<ul>
+<li><strong>Map side:</strong> each ShuffleMapTask partitions its output by the downstream partitioner and writes a <strong>data file plus an index file</strong> on the executor's local disk (sort-based shuffle). Output sizes are reported to the driver's MapOutputTracker as a <code>MapStatus</code>.</li>
+<li><strong>Reduce side:</strong> each reduce task asks the MapOutputTracker for the locations/sizes of its blocks, then <strong>fetches</strong> them from the executors (or the external shuffle service) that hold them over the block transfer service, merging as it goes.</li>
+<li><strong>Components:</strong> <code>ShuffleManager</code> (the sort-based manager is the only implementation), <code>ShuffleWriter</code>/<code>ShuffleReader</code>, <code>MapOutputTracker</code>, <code>BlockManager</code>/block transfer service, optional <strong>external shuffle service</strong> serving files independent of executor lifetime.</li>
+<li><strong>Why it matters architecturally:</strong> shuffle files on local disk are both the <em>barrier between stages</em> and the <em>implicit recovery points</em> that stop recomputation from going back to the source.</li>
+</ul>
+<hr/>
+<h2 id="15-deployment-architectures-local-standalone-yarn-kubernetes">15. Deployment Architectures: Local, Standalone, YARN, Kubernetes</h2>
+<h3 id="151-local-mode">15.1 Local mode</h3>
+<p><code>--master local[N]</code> (or <code>local[*]</code>): driver and one in-process executor in a single JVM with N task threads. No network, no separate executors, no real shuffle service — ideal for development and tests, but not representative of memory limits, serialization boundaries across JVMs, or failure behavior. (<code>local[N, F]</code> allows F task failures; plain <code>local[N]</code> does not retry.)</p>
+<h3 id="152-standalone">15.2 Standalone</h3>
+<p>Spark's own cluster manager.</p>
+<ul>
+<li><strong>Master</strong> tracks workers and applications; <strong>Workers</strong> offer cores/memory and launch executors (and drivers in cluster mode).</li>
+<li>Application submission → Master allocates executors on workers (<code>spark.deploy.spreadOut</code>), workers launch executor processes, executors register with the driver.</li>
+<li>Simple and good for dedicated Spark clusters; minimal multi-tenancy (<code>spark.cores.max</code>).</li>
+</ul>
+<h3 id="153-yarn">15.3 YARN</h3>
+<pre><code>spark-submit ─► YARN ResourceManager ─► allocates a container for the ApplicationMaster (AM)
+     cluster mode: the DRIVER runs inside the AM container
+     client mode : the driver runs on the submitting machine; the AM only requests executors
+AM ─► asks the RM for executor containers ─► NodeManagers launch executor JVMs ─► executors register with the driver
+</code></pre>
+<ul>
+<li>Resources are containers (memory, vcores); queues, capacity/fair scheduling, and preemption come from YARN.</li>
+<li>The external shuffle service runs as a NodeManager auxiliary service.</li>
+</ul>
+<h3 id="154-kubernetes">15.4 Kubernetes</h3>
+<pre><code>spark-submit ─► Kubernetes API server ─► creates the DRIVER pod
+driver pod ─► asks the API server for EXECUTOR pods (ExecutorPodsAllocator) ─► executors start and connect back to the driver
+driver pod owns the executor pods (cleanup when the driver ends)
+</code></pre>
+<ul>
+<li>Resources are pod requests/limits; quotas, priority, node selectors, and optional batch schedulers govern placement.</li>
+<li>No external shuffle service by default; shuffle durability uses tracking, decommissioning, PVC reuse, or remote shuffle services.</li>
+</ul>
+<h3 id="155-comparison">15.5 Comparison</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Local</th>
+<th>Standalone</th>
+<th>YARN</th>
+<th>Kubernetes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Resource unit</td>
+<td>Threads</td>
+<td>Worker cores/memory</td>
+<td>Containers</td>
+<td>Pods</td>
+</tr>
+<tr>
+<td>Multi-tenancy</td>
+<td>None</td>
+<td>Basic</td>
+<td>Strong (queues)</td>
+<td>Strong (quotas/namespaces)</td>
+</tr>
+<tr>
+<td>Driver placement</td>
+<td>Same JVM</td>
+<td>Client or a worker</td>
+<td>Client or AM container</td>
+<td>Pod (cluster) or client</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>Dev/test</td>
+<td>Dedicated Spark clusters</td>
+<td>Hadoop ecosystems</td>
+<td>Cloud-native platforms</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="16-deploy-modes-client-vs-cluster">16. Deploy Modes: Client vs. Cluster</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Client mode</strong></th>
+<th><strong>Cluster mode</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Driver location</td>
+<td>The machine running <code>spark-submit</code> / the notebook kernel</td>
+<td>Inside the cluster (AM container / driver pod / worker)</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Executors must reach the driver (ports, DNS, firewalls)</td>
+<td>Driver is close to executors</td>
+</tr>
+<tr>
+<td>Lifetime</td>
+<td>Application dies if the submitting session dies</td>
+<td>Independent of the submitting machine</td>
+</tr>
+<tr>
+<td>Interactivity</td>
+<td>Natural for shells and notebooks</td>
+<td>Not interactive</td>
+</tr>
+<tr>
+<td>Typical use</td>
+<td>Development, interactive analysis</td>
+<td>Production batch/streaming</td>
+</tr>
+<tr>
+<td>Cluster capacity</td>
+<td>Driver doesn't consume cluster resources</td>
+<td>The driver consumes a container/pod you must budget for</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="17-pyspark-architecture">17. PySpark Architecture</h2>
+<p>PySpark is a Python API over the same JVM engine, so the architecture above is unchanged; what is added is a <strong>bridge</strong> and <strong>Python worker processes</strong>.</p>
+<pre><code>Python driver process ──Py4J──► JVM driver (SparkContext, DAGScheduler, Catalyst ...)
+                                      │ tasks
+                                      ▼
+                         Executor JVM ──socket──► Python worker processes (pyspark.daemon forks workers)
+</code></pre>
+<ul>
+<li><strong>Driver side:</strong> your Python script talks to the JVM through a <strong>Py4J</strong> gateway. DataFrame/SQL operations build a <strong>JVM-side plan</strong>; Python is just a remote control. Calling a DataFrame method costs a small bridge call, not data movement.</li>
+<li><strong>Executor side:</strong> pure DataFrame/SQL work runs entirely in the JVM (Catalyst/Tungsten). Only <strong>Python code</strong> — Python UDFs, <code>RDD.map</code> with Python lambdas, <code>mapInPandas</code>/<code>applyInPandas</code>, <code>foreachPartition</code> — executes in <strong>Python worker processes</strong>, which the executor JVM launches (a daemon forks workers; they can be reused across tasks, <code>spark.python.worker.reuse</code>).</li>
+<li><strong>Data crossing the boundary:</strong> rows are serialized from JVM → Python and back, via pickle (row-at-a-time UDFs) or <strong>Apache Arrow</strong> (columnar batches for Pandas UDFs and <code>toPandas</code>/<code>createDataFrame</code> conversions). This serialization is the main PySpark overhead.</li>
+<li><strong>Memory:</strong> Python workers live <strong>outside the JVM heap</strong> and count against the container's non-heap/overhead budget (or <code>spark.executor.pyspark.memory</code>); JVM metrics don't see them.</li>
+<li><strong>Consequences:</strong> prefer built-in functions (stay in the JVM); use Pandas/Arrow UDFs when Python is unavoidable; avoid capturing <code>spark</code>/<code>sc</code> in UDFs; keep driver and executor Python versions compatible.</li>
+</ul>
+<hr/>
+<h2 id="18-spark-connect-architecture">18. Spark Connect Architecture</h2>
+<p><strong>Spark Connect</strong> (3.4+) splits the architecture into a <strong>thin client</strong> and a <strong>server</strong>:</p>
+<pre><code>Client (Python/Scala/Go/…)                         Spark Connect server (a Spark driver + plugin)
+  DataFrame API builds an unresolved logical plan ──gRPC + protobuf──►  analyze, optimize, execute
+  receives results as Arrow batches  ◄──────────────────────────────  on the usual Spark cluster
+</code></pre>
+<ul>
+<li>The client does <strong>not</strong> embed a JVM driver; it sends plans over gRPC to a long-running Connect server, which is an ordinary Spark application (driver + executors).</li>
+<li><strong>Benefits:</strong> lightweight clients (no heavy Spark/JVM dependency in apps, notebooks, IDEs, services), stability and upgrade independence (client and server decoupled), multi-language clients, better isolation and security boundary, remote connectivity.</li>
+<li><strong>Trade-offs:</strong> client code can't touch the JVM internals directly (<code>sparkContext</code>, RDD APIs, <code>SparkContext</code> configs are limited or unavailable); data transfer for results flows through the server; the server becomes a component to size and supervise. Recent releases (Spark 4.x) expand API parity and provide ways to select Connect vs. classic ("Spark Classic") modes; check your version's documentation.</li>
+<li>Everything <em>behind</em> the server — DAGScheduler, stages, tasks, executors, shuffle — is exactly the architecture in this guide.</li>
+</ul>
+<hr/>
+<h2 id="19-concurrency-within-an-application">19. Concurrency Within an Application</h2>
+<ul>
+<li><strong>Multiple threads can submit jobs concurrently</strong> to one <code>SparkContext</code>/<code>SparkSession</code>; each action blocks its calling thread, but jobs from different threads run simultaneously, sharing executors per the scheduler mode (FIFO/FAIR).</li>
+<li><strong>Job metadata per thread:</strong> <code>setJobGroup</code>, <code>setJobDescription</code>, and local properties (e.g., <code>spark.scheduler.pool</code>) are <strong>thread-local</strong>, which is how servers/notebooks label and route concurrent work.</li>
+<li><strong>Session isolation:</strong> <code>newSession()</code> isolates SQL conf and temp views while sharing resources and cache.</li>
+<li><strong>The driver is the shared bottleneck:</strong> one DAG-scheduler event loop, one set of RPC threads, and driver memory for all concurrent jobs' metadata — a very busy multi-tenant application needs a correspondingly sized driver.</li>
+<li><strong>Shared mutable state in your own code</strong> (closures capturing mutable objects) is not synchronized across tasks; Spark's shared-variable abstractions (§20) exist for that.</li>
+</ul>
+<hr/>
+<h2 id="20-shared-variables-broadcast-and-accumulators">20. Shared Variables: Broadcast and Accumulators</h2>
+<p>Normally, a function shipped to executors gets <strong>its own copy</strong> of any variable it references (serialized with the task). Two exceptions exist for efficiency and aggregation:</p>
+<p><strong>Broadcast variables</strong> — read-only data shipped <strong>once per executor</strong> (not per task), stored in the BlockManager and fetched peer-to-peer (torrent-style) so the driver isn't the single source.</p>
+<pre data-language="python"><code class="language-python">lookup = sc.broadcast(dict_of_codes)               # driver-side object → shipped to executors once
+rdd.map(lambda k: lookup.value.get(k))             # executors read the local copy
+</code></pre>
+<p>Use for lookup tables and models referenced from row/partition-level code. The same mechanism ships each stage's serialized RDD/plan to tasks and powers broadcast joins. Free with <code>unpersist()</code>/<code>destroy()</code> when done.</p>
+<p><strong>Accumulators</strong> — variables that tasks can only <em>add</em> to, and the driver reads. Spark guarantees exactly-once updates <strong>only for updates performed inside actions</strong>; inside transformations, task retries, recomputation, or speculation can apply updates more than once. Treat transformation-side accumulators as approximate diagnostics, not exact counts.</p>
+<hr/>
+<h2 id="21-a-worked-example-tracing-one-program">21. A Worked Example: Tracing One Program</h2>
+<pre data-language="python"><code class="language-python">rdd    = sc.textFile("logs/", minPartitions=8)                        # 8 partitions (lazy)
+words  = rdd.flatMap(lambda l: l.split())                              # narrow
+pairs  = words.map(lambda w: (w, 1))                                   # narrow
+counts = pairs.reduceByKey(lambda a, b: a + b, numPartitions=4)        # WIDE  → shuffle #1 (4 reduce partitions)
+top    = counts.sortBy(lambda kv: -kv[1], numPartitions=2)             # WIDE  → shuffle #2 (range partitioned)
+top.saveAsTextFile("out/")                                             # ACTION
+</code></pre>
+<p><strong>What the scheduler builds</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Type</th>
+<th>Operators fused in one task</th>
+<th>Tasks</th>
+<th>Reason it's separate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>ShuffleMapStage</td>
+<td><code>textFile</code> → <code>flatMap</code> → <code>map</code> → map-side combine for <code>reduceByKey</code>, write shuffle files</td>
+<td>8 (one per input partition)</td>
+<td>Ends at shuffle #1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>ShuffleMapStage</td>
+<td>Read &amp; merge shuffle #1, finish <code>reduceByKey</code>, extract sort key, write range-partitioned shuffle files</td>
+<td>4</td>
+<td>Ends at shuffle #2</td>
+</tr>
+<tr>
+<td>2</td>
+<td>ResultStage</td>
+<td>Read shuffle #2, sort within partition, write output files</td>
+<td>2</td>
+<td>Final stage of the job</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Narrow operations</strong> (<code>flatMap</code>, <code>map</code>) were pipelined into Stage 0's tasks — no intermediate dataset was materialized between them.</li>
+<li><strong><code>sortBy</code> builds a <code>RangePartitioner</code>, which samples the data in an extra job</strong> to choose range boundaries. That earlier job computes the <code>reduceByKey</code> shuffle; when the main job runs, Stage 0's shuffle files already exist, so the UI shows it as <strong>skipped</strong>. This is why "one action" can show two jobs and a skipped stage.</li>
+<li>The three stages run <strong>in order</strong> (0 → 1 → 2) because each depends on the previous shuffle. Within a stage, all tasks run in parallel up to available slots.</li>
+<li>If an executor holding Stage 0's shuffle files dies after Stage 0 completes, Stage 1 reducers hit <code>FetchFailed</code>; the DAGScheduler re-runs only the <strong>missing</strong> Stage 0 tasks, then resumes.</li>
+</ul>
+<p><strong>Reading lineage with <code>toDebugString()</code></strong></p>
+<pre data-language="python"><code class="language-python">print(top.toDebugString().decode())
+# Indentation + "+-" mark shuffle boundaries (= stage boundaries); the number in parentheses is the partition count.
+</code></pre>
+<p><strong>For DataFrames</strong>, <code>df.explain("formatted")</code> shows <code>Exchange</code> nodes where shuffles (stage boundaries) occur, and the SQL tab shows which stage implements each operator.</p>
+<hr/>
+<h2 id="22-limits-and-invariants-worth-knowing">22. Limits and Invariants Worth Knowing</h2>
+<p>These are operating rules of thumb, not substitutes for the versioned configuration reference. A few values are configurable and cluster-manager dependent.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Fact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Active <code>SparkContext</code> per JVM</td>
+<td>One is the supported default; multiple contexts are discouraged and configuration/version dependent</td>
+</tr>
+<tr>
+<td>Driver</td>
+<td>One per application; single point of failure for batch</td>
+</tr>
+<tr>
+<td>Partitions and tasks</td>
+<td>One task per partition per stage; partition count caps parallelism</td>
+</tr>
+<tr>
+<td>Concurrent tasks</td>
+<td><code>executors × cores ÷ spark.task.cpus</code></td>
+</tr>
+<tr>
+<td>Task result size</td>
+<td>Direct ≤ <code>spark.task.maxDirectResultSize</code> (1 MiB default); total collected capped by <code>spark.driver.maxResultSize</code> (1 GiB default)</td>
+</tr>
+<tr>
+<td>RPC message size</td>
+<td><code>spark.rpc.message.maxSize</code> (128 MiB default) bounds messages such as direct results/map-status</td>
+</tr>
+<tr>
+<td>Task binary size</td>
+<td>Spark warns when a task's serialized size is very large (~1 MB+): usually a large object captured in a closure — broadcast it instead</td>
+</tr>
+<tr>
+<td>Block/partition size</td>
+<td>Individual blocks near 2 GB can hit limits in some code paths; keep partitions ~100–200 MB</td>
+</tr>
+<tr>
+<td>Stage retries</td>
+<td>Bounded by <code>spark.stage.maxConsecutiveAttempts</code> (default 4)</td>
+</tr>
+<tr>
+<td>Task retries</td>
+<td>Bounded by <code>spark.task.maxFailures</code> (default 4)</td>
+</tr>
+<tr>
+<td>Executor liveness</td>
+<td>Heartbeat every <code>spark.executor.heartbeatInterval</code> (10 s), lost after <code>spark.network.timeout</code> (120 s)</td>
+</tr>
+<tr>
+<td>DAGScheduler threading</td>
+<td>Single event-loop thread: extremely large numbers of tasks/stages make the driver the bottleneck</td>
+</tr>
+<tr>
+<td>Shuffle files</td>
+<td>Live on executor local disk until the shuffle is no longer referenced (cleaned by <code>ContextCleaner</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="23-configuration-reference">23. Configuration Reference</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.master</code> / <code>--master</code></td>
+<td>—</td>
+<td>Cluster manager (<code>local[*]</code>, <code>spark://…</code>, <code>yarn</code>, <code>k8s://…</code>)</td>
+</tr>
+<tr>
+<td><code>spark.submit.deployMode</code> / <code>--deploy-mode</code></td>
+<td>client</td>
+<td>Where the driver runs</td>
+</tr>
+<tr>
+<td><code>spark.app.name</code></td>
+<td>—</td>
+<td>Application name (UI, cluster manager)</td>
+</tr>
+<tr>
+<td><code>spark.driver.memory</code> / <code>spark.driver.cores</code></td>
+<td>1g / 1</td>
+<td>Driver resources</td>
+</tr>
+<tr>
+<td><code>spark.driver.host</code> / <code>spark.driver.bindAddress</code> / <code>spark.driver.port</code></td>
+<td>auto</td>
+<td>Driver networking (critical for client mode and containers)</td>
+</tr>
+<tr>
+<td><code>spark.blockManager.port</code></td>
+<td>random</td>
+<td>Block transfer port (firewalling)</td>
+</tr>
+<tr>
+<td><code>spark.executor.instances</code> / <code>cores</code> / <code>memory</code></td>
+<td>2 / 1 / 1g</td>
+<td>Executor sizing (see the cluster &amp; resource guide)</td>
+</tr>
+<tr>
+<td><code>spark.task.cpus</code></td>
+<td>1</td>
+<td>Cores per task</td>
+</tr>
+<tr>
+<td><code>spark.default.parallelism</code></td>
+<td>total cores (RDD ops)</td>
+<td>Default RDD partition count</td>
+</tr>
+<tr>
+<td><code>spark.sql.shuffle.partitions</code></td>
+<td>200</td>
+<td>Default SQL shuffle partition count</td>
+</tr>
+<tr>
+<td><code>spark.scheduler.mode</code></td>
+<td>FIFO</td>
+<td>Intra-application scheduling (FIFO/FAIR)</td>
+</tr>
+<tr>
+<td><code>spark.locality.wait</code></td>
+<td>3s</td>
+<td>Delay scheduling wait per locality level</td>
+</tr>
+<tr>
+<td><code>spark.task.maxFailures</code></td>
+<td>4</td>
+<td>Task attempts before the job aborts</td>
+</tr>
+<tr>
+<td><code>spark.stage.maxConsecutiveAttempts</code></td>
+<td>4</td>
+<td>Stage retry limit</td>
+</tr>
+<tr>
+<td><code>spark.speculation</code></td>
+<td>false</td>
+<td>Speculative duplicate tasks</td>
+</tr>
+<tr>
+<td><code>spark.task.maxDirectResultSize</code></td>
+<td>1m</td>
+<td>Largest task result sent directly to the driver</td>
+</tr>
+<tr>
+<td><code>spark.driver.maxResultSize</code></td>
+<td>1g</td>
+<td>Cap on total collected results</td>
+</tr>
+<tr>
+<td><code>spark.rpc.message.maxSize</code></td>
+<td>128 (MiB)</td>
+<td>Max RPC message size</td>
+</tr>
+<tr>
+<td><code>spark.executor.heartbeatInterval</code> / <code>spark.network.timeout</code></td>
+<td>10s / 120s</td>
+<td>Liveness detection</td>
+</tr>
+<tr>
+<td><code>spark.dynamicAllocation.enabled</code></td>
+<td>false</td>
+<td>Elastic executor scaling</td>
+</tr>
+<tr>
+<td><code>spark.ui.port</code></td>
+<td>4040</td>
+<td>Web UI port</td>
+</tr>
+<tr>
+<td><code>spark.eventLog.enabled</code></td>
+<td>false</td>
+<td>Persist events for the History Server</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="24-symptom-to-architecture-table">24. Symptom-to-Architecture Table</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Architectural cause</th>
+<th>Where to look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Only one task runs in a big stage</td>
+<td>One partition (unsplittable file, <code>coalesce(1)</code>, default parallelism)</td>
+<td>Stage's task count; input format/partitioning</td>
+</tr>
+<tr>
+<td>Idle cores while a stage runs</td>
+<td>Fewer tasks than slots, or waiting on a straggler</td>
+<td>Executors tab active tasks; task duration spread</td>
+</tr>
+<tr>
+<td>Job shows two jobs or a "skipped" stage for one action</td>
+<td>Sampling job (range partitioning), AQE query stages, or reuse of existing shuffle output</td>
+<td>Jobs tab; stage "skipped" label</td>
+</tr>
+<tr>
+<td><code>show()</code> triggers several jobs</td>
+<td>Incremental partition scan for <code>limit</code>/<code>take</code></td>
+<td>SQL tab; job count</td>
+</tr>
+<tr>
+<td>Long gaps between jobs</td>
+<td>Driver-side work (planning, listing, Python code, <code>collect</code>)</td>
+<td>Jobs timeline; driver thread dump</td>
+</tr>
+<tr>
+<td>"Task not serializable" / huge task size warning</td>
+<td>Closure captured a non-serializable or large object</td>
+<td>Task/closure contents; use <code>mapPartitions</code>/broadcast</td>
+</tr>
+<tr>
+<td>Executors can't connect to the driver (client mode, containers)</td>
+<td>Driver advertised address/ports not reachable</td>
+<td><code>spark.driver.host</code>/<code>bindAddress</code>/ports, network policy</td>
+</tr>
+<tr>
+<td>Application hangs waiting for executors</td>
+<td>Resource request exceeds capacity; cluster manager can't place it</td>
+<td>Cluster manager UI/events; request size math</td>
+</tr>
+<tr>
+<td>Driver OOM after <code>collect()</code> or large broadcast</td>
+<td>Driver holds results/broadcast source</td>
+<td><code>maxResultSize</code>, driver memory</td>
+</tr>
+<tr>
+<td>Stage re-runs after completing</td>
+<td><code>FetchFailed</code> and map-stage resubmission</td>
+<td>Stage attempts; executor-lost events</td>
+</tr>
+<tr>
+<td>Config change "has no effect"</td>
+<td>Static/core config set after the context started, or overridden elsewhere</td>
+<td>Environment tab; submit flags vs. builder</td>
+</tr>
+<tr>
+<td>Behavior differs between <code>local</code> and cluster</td>
+<td>Local mode: single JVM, no retries by default, no real shuffle transport</td>
+<td>Test with cluster-like settings</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="25-common-misconceptions">25. Common Misconceptions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Misconception</th>
+<th>Reality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"The driver processes the data."</td>
+<td>The driver plans and coordinates; executors process data. Collected results and broadcast data pass <em>through</em> the driver.</td>
+</tr>
+<tr>
+<td>"One action = one job = one stage."</td>
+<td>One action can create several jobs; each job has multiple stages split at shuffles.</td>
+</tr>
+<tr>
+<td>"A stage per transformation."</td>
+<td>Narrow transformations are <strong>pipelined into one stage</strong>; only shuffles split stages.</td>
+</tr>
+<tr>
+<td>"Tasks per stage depends on cores."</td>
+<td>Tasks per stage = <strong>partitions</strong>. Cores only determine how many run at once.</td>
+</tr>
+<tr>
+<td>"Executors are created per job."</td>
+<td>Executors live for the application (or are scaled dynamically) and run tasks from many jobs.</td>
+</tr>
+<tr>
+<td>"Transformations run when I call them."</td>
+<td>They're lazy; only actions trigger execution.</td>
+</tr>
+<tr>
+<td>"Caching makes Spark fault-tolerant."</td>
+<td>Lineage provides fault tolerance; caching is a performance optimization and is best-effort.</td>
+</tr>
+<tr>
+<td>"SparkSession replaced SparkContext."</td>
+<td><code>SparkSession</code> <em>wraps</em> a <code>SparkContext</code>; the context is still the engine's connection to the cluster.</td>
+</tr>
+<tr>
+<td>"DataFrames avoid the RDD machinery."</td>
+<td>DataFrame plans execute as RDDs of internal rows through the same scheduler, stages, and tasks.</td>
+</tr>
+<tr>
+<td>"In PySpark everything runs in Python."</td>
+<td>DataFrame/SQL work runs in the JVM; only Python UDF/lambda code runs in Python workers.</td>
+</tr>
+<tr>
+<td>"The cluster manager schedules my tasks."</td>
+<td>It allocates executors. <strong>Spark's own schedulers</strong> place tasks on those executors.</td>
+</tr>
+<tr>
+<td>"Cluster mode is faster than client mode."</td>
+<td>The modes differ in driver <em>location</em> (and thus network proximity/lifetime), not in executor processing speed.</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="26-core-architecture-checklist">26. Core Architecture Checklist</h2>
+<p><strong>Understanding a program</strong></p>
+<ul>
+<li>Identify actions and the jobs they trigger (including hidden sampling/AQE/broadcast jobs).</li>
+<li>Mark each wide dependency; count stages from them.</li>
+<li>Determine partition counts at each stage (they give task counts and parallelism).</li>
+<li>Check the physical plan/lineage (<code>explain</code>, <code>toDebugString</code>) matches your mental DAG.</li>
+</ul>
+<p><strong>Deploying</strong></p>
+<ul>
+<li>Choose the cluster manager and deploy mode deliberately (cluster mode for production).</li>
+<li>Budget the driver's resources (and in cluster mode, its container/pod).</li>
+<li>Ensure driver↔executor connectivity (host/bind address, ports, network policy) for client mode and containers.</li>
+<li>Use one <code>SparkSession</code> per application unless you need isolated sessions (<code>newSession()</code>).</li>
+</ul>
+<p><strong>Scheduling and reliability</strong></p>
+<ul>
+<li>Set partition counts so tasks ≥ slots (2–4× cores) with ~100–200 MB partitions.</li>
+<li>Choose FIFO vs. FAIR scheduling for concurrent jobs.</li>
+<li>Know where shuffle data lives and what happens when an executor is lost.</li>
+<li>Keep closures small; broadcast reference data; don't capture <code>spark</code>/<code>sc</code>/connections in lambdas.</li>
+</ul>
+<p><strong>PySpark</strong></p>
+<ul>
+<li>Prefer built-in functions; use Arrow/Pandas UDFs when needed; budget Python worker memory.</li>
+<li>Keep Python versions consistent between driver and executors.</li>
+</ul>
+<hr/>
+<h2 id="27-a-concise-mental-model">27. A Concise Mental Model</h2>
+<ul>
+<li><strong>Driver plans; executors compute; the cluster manager supplies resources.</strong> The driver is thin on data and heavy on metadata, and it is the application's single point of failure.</li>
+<li><strong>An action triggers jobs; a shuffle splits a job into stages; a partition becomes a task.</strong> Parallelism is partitions; concurrency is cores; waves are the ratio.</li>
+<li><strong>Narrow dependencies pipeline inside a stage; wide dependencies materialize shuffle files and create stage boundaries.</strong> Most performance work is about shrinking or eliminating wide dependencies.</li>
+<li><strong>Two schedulers, two jobs.</strong> The DAGScheduler decides <em>what</em> runs and <em>in which order</em> (and recovers lost shuffle output); the TaskScheduler decides <em>where and when</em> each task runs (and retries it). The SchedulerBackend delivers tasks to the cluster.</li>
+<li><strong>Lazy evaluation + lineage = optimization and recovery.</strong> Spark sees the whole plan before running anything, and can rebuild any lost partition by replaying its recipe.</li>
+<li><strong><code>SparkSession</code> is the front door; <code>SparkContext</code> is the engine's connection.</strong> Sessions isolate SQL state; they share executors and cache.</li>
+<li><strong>DataFrames, SQL, and RDDs all execute as RDDs of tasks.</strong> Catalyst changes <em>what</em> plan runs, not <em>how</em> the scheduler runs it.</li>
+<li><strong>PySpark and Spark Connect are different front doors to the same JVM engine</strong> — a Py4J bridge plus Python workers for classic PySpark, a gRPC client–server split for Connect.</li>
+<li><strong>Shuffle files are both the barrier and the recovery point</strong> between stages; understanding where they live explains most scheduling, failure, and tuning behavior.</li>
+</ul>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="../index.html"><small>← Previous guide</small><strong>Apache Spark Mastery — Data Engineering Guides and Interview Preparation</strong></a><a class="next" href="02-RDDs-DataFrames-Datasets.html"><small>Next guide →</small><strong>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</strong></a></nav>
+</div></main>
+
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

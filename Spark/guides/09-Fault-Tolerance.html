@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Apache Spark Fault Tolerance and Reliable Data Pipelines — Apache Spark technical guide" name="description"/>
+<title>Apache Spark Fault Tolerance and Reliable Data Pipelines | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a aria-current="page" class="active" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="09-apache-spark-fault-tolerance-and-reliable-data-pipelines">Apache Spark Fault Tolerance and Reliable Data Pipelines</h1><blockquote>
+<p><strong>Related guides:</strong> <a href="01-Core-Architecture.html">architecture</a>, <a href="08-Structured-Streaming.html">streaming</a>, <a href="05-Memory-Management.html">memory</a>, <a href="10-Cluster-Resource-Tuning.html">cluster sizing</a>, <a href="11-Debugging-Monitoring.html">monitoring</a>.</p>
+</blockquote>
+<h2 id="1-the-failure-landscape">1. The Failure Landscape</h2>
+<p>A distributed engine runs on many machines, so partial failure is normal rather than exceptional. Spark's design goal is that <strong>a single failed component should cost time, not correctness</strong> — the job slows down, but the result stays right. It is worth separating <em>what fails</em> from <em>what recovers it</em>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What fails</th>
+<th>Typical causes</th>
+<th>Primary recovery mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A task</strong></td>
+<td>Exception in user code, transient I/O error, bad record</td>
+<td>Task retry (same or different executor)</td>
+</tr>
+<tr>
+<td><strong>An executor</strong></td>
+<td>JVM OOM, container kill (memory limit), GC pause past the heartbeat timeout, preemption</td>
+<td>Executor replaced; its running tasks retried; its shuffle/cache data may be lost</td>
+</tr>
+<tr>
+<td><strong>A node/host</strong></td>
+<td>Hardware failure, spot reclamation, node drain</td>
+<td>Same as executor loss, but <em>all</em> local shuffle files and cached blocks on it are gone — including external shuffle service data on that node</td>
+</tr>
+<tr>
+<td><strong>Shuffle data</strong></td>
+<td>Executor/node loss after the map stage finished; disk full; corruption</td>
+<td>Recompute lost map outputs by resubmitting the producing stage</td>
+</tr>
+<tr>
+<td><strong>The driver</strong></td>
+<td>OOM, uncaught exception, host loss, killed by orchestrator</td>
+<td><strong>No in-run recovery for batch</strong> — the application restarts (or fails); streaming resumes from its checkpoint</td>
+</tr>
+<tr>
+<td><strong>The cluster manager</strong></td>
+<td>Master/ResourceManager crash, control-plane outage</td>
+<td>Cluster-manager HA; running applications usually continue</td>
+</tr>
+<tr>
+<td><strong>Input/output systems</strong></td>
+<td>Missing files, request throttling, slow listings, files changed or deleted mid-job, eventual consistency on some stores (S3 itself has been strongly consistent since 2020), DB outage</td>
+<td>Retries inside connectors; snapshot-isolated table formats; your own retry/idempotency design</td>
+</tr>
+<tr>
+<td><strong>The data itself</strong></td>
+<td>Corrupt files, schema drift, malformed rows, overflow</td>
+<td>Mode settings (permissive/fail-fast), quarantine patterns, validation gates</td>
+</tr>
+<tr>
+<td><strong>Your logic</strong></td>
+<td>Non-determinism, non-idempotent side effects</td>
+<td>Nothing automatic — this is where reliability is <em>designed</em>, not configured</td>
+</tr>
+</tbody>
+</table></div>
+<p>The most important framing: <strong>Spark recovers computation, not arbitrary external side effects.</strong> It can recompute a lost partition when lineage and inputs remain available. It cannot automatically undo a row inserted into an external database, reverse an HTTP call, or guarantee an exactly-once effect in an arbitrary sink. Most “Spark lost/duplicated my data” incidents involve sink commit semantics, non-idempotent side effects, or input-retention gaps.</p>
+<hr/>
+<h2 id="2-foundations-lineage-immutability-and-determinism">2. Foundations: Lineage, Immutability, and Determinism</h2>
+<h3 id="21-lineage">2.1 Lineage</h3>
+<p>Every RDD/DataFrame partition knows <strong>how it was derived</strong> from its parents: the chain of transformations is its <em>lineage</em>. Datasets are <strong>immutable</strong> and transformations are <strong>lazy</strong>, so Spark never mutates data in place; to recover a lost partition it simply re-runs the recipe against its parents' partitions.</p>
+<ul>
+<li><strong>Narrow dependencies</strong> (<code>map</code>, <code>filter</code>, …): a lost partition depends on one parent partition — cheap to recompute, no cross-node data needed.</li>
+<li><strong>Wide dependencies</strong> (<code>groupBy</code>, <code>join</code>, <code>repartition</code>): a lost partition may depend on <em>every</em> parent partition — recomputing it can mean re-running a large part of the upstream stage.</li>
+</ul>
+<h3 id="22-shuffle-files-are-implicit-recovery-points">2.2 Shuffle files are implicit recovery points</h3>
+<p>Map-side shuffle output is written to <strong>local disk</strong> at the end of the producing stage and kept until the job (or <code>ContextCleaner</code>) releases it. That means recovery usually does <strong>not</strong> replay everything back to the source: it stops at the nearest surviving shuffle output. Lineage recomputation becomes expensive in two situations: when shuffle files are <em>lost</em> (node failure, §5), and when lineage is very <strong>long</strong> with no shuffle or checkpoint boundary (iterative algorithms, §8).</p>
+<h3 id="23-determinism-is-the-contract">2.3 Determinism is the contract</h3>
+<p>Recomputation is only correct if re-running a transformation on the same input yields the same output. Spark assumes this. Things that break it:</p>
+<ul>
+<li><code>rand()</code>, <code>uuid()</code>, <code>current_timestamp()</code>/<code>now()</code>, <code>monotonically_increasing_id()</code> used for <em>values that must be stable</em></li>
+<li>UDFs that read mutable external state or have side effects</li>
+<li>Iteration over unordered collections (e.g., a Python <code>set</code>/hash order) feeding partitioning decisions</li>
+<li>Round-robin repartitioning, where which row lands in which partition depends on input order</li>
+</ul>
+<p>Spark tracks whether an RDD output is deterministic, unordered, or indeterminate. This matters when a stage must be retried after a shuffle failure. For DataFrames, <code>repartition(n)</code> without columns sorts rows locally before round-robin distribution by default when <code>spark.sql.execution.sortBeforeRepartition</code> is enabled. This helps Spark rebuild the same partition contents when it reruns the stage.</p><p>Sometimes Spark cannot guarantee the same output. It may then need to roll back and rerun downstream stages instead of mixing results from different attempts. Avoid creating random IDs before a shuffle or join. Generate IDs from stable input fields (for example, a content hash) or persist them before using them.</p>
+<h3 id="24-accumulators-and-retries">2.4 Accumulators and retries</h3>
+<p>Accumulator updates made inside <strong>actions</strong> are applied exactly once per task. Updates made inside <strong>transformations</strong> can be applied more than once if a task is retried, a stage is recomputed, or a speculative copy runs. Never use transformation-side accumulators for anything that must be exact (billing counts, row-count assertions); use DataFrame aggregations.</p>
+<hr/>
+<h2 id="3-task-failures-and-retries">3. Task Failures and Retries</h2>
+<p>A <strong>task</strong> is the unit of retry. The <code>TaskSetManager</code> handles failures per stage attempt:</p>
+<ul>
+<li>A task that fails is rescheduled — preferably on a different executor/host — up to <strong><code>spark.task.maxFailures</code></strong> attempts (default <strong>4</strong>). If one task exhausts its attempts, the <strong>stage fails and the job aborts</strong>.</li>
+<li>Failure types are not equal:
+<ul>
+<li><strong><code>ExceptionFailure</code></strong> (your code threw): counts toward <code>maxFailures</code>. A deterministic bug fails the same way four times, then aborts the job — retries cannot fix logic errors, only transient ones.</li>
+<li><strong><code>ExecutorLostFailure</code></strong>: usually counts, but not when the executor was lost for reasons not attributed to the task (for example preemption/decommission).</li>
+<li><strong><code>FetchFailed</code></strong>: does <strong>not</strong> count toward <code>maxFailures</code>; it triggers <em>stage</em> resubmission instead (§5).</li>
+<li><strong><code>TaskKilled</code></strong>: speculative duplicate lost the race, or the job was cancelled.</li>
+<li><strong><code>TaskCommitDenied</code></strong>: another attempt already committed output for that partition (§10).</li>
+</ul>
+</li>
+<li><strong>Local mode</strong> does not retry by default (<code>local[N]</code> runs with <code>maxFailures=1</code>; use <code>local[N, F]</code> to allow retries). Tests that pass locally may therefore behave differently on a cluster.</li>
+</ul>
+<h3 id="excluding-unhealthy-resources-formerly-blacklisting">Excluding unhealthy resources (formerly "blacklisting")</h3>
+<p><code>spark.excludeOnFailure.enabled</code> (default <code>false</code>; named <code>spark.blacklist.*</code> before 3.1) lets Spark stop scheduling onto executors/nodes that keep failing tasks, with thresholds at three levels:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Task</strong></td>
+<td>A task is not re-run on an executor/node where it already failed (<code>task.maxTaskAttemptsPerExecutor</code>, <code>task.maxTaskAttemptsPerNode</code>)</td>
+</tr>
+<tr>
+<td><strong>Stage</strong></td>
+<td>An executor/node with too many failed tasks in a stage is excluded for that stage</td>
+</tr>
+<tr>
+<td><strong>Application</strong></td>
+<td>An executor/node with too many failures across the application is excluded for the exclusion <code>timeout</code>, optionally killing excluded executors (<code>killExcludedExecutors</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use it when failures cluster on a few bad machines (a flaky disk, a misconfigured node) so that four attempts are not all spent on the same host. Combine with cluster-manager-level node health checks. Don't use exclusion to paper over systematic failures — it just shrinks your cluster.</p>
+<hr/>
+<h2 id="4-executor-and-node-failures">4. Executor and Node Failures</h2>
+<h3 id="41-detection">4.1 Detection</h3>
+<p>Executors send <strong>heartbeats</strong> to the driver (<code>spark.executor.heartbeatInterval</code>, default 10 s). The driver declares an executor lost when heartbeats stop beyond <code>spark.network.timeout</code> (default 120 s), or when the cluster manager reports the container/pod gone. Common reasons: OOM kill, a long GC pause that blocks the heartbeat thread, node failure, preemption, <code>kill -9</code>.</p>
+<p>Spark's executors use distinct <strong>exit codes</strong> worth recognizing: <strong>52</strong> = <code>OutOfMemoryError</code> in the JVM; <strong>50/51</strong> = uncaught exception; <strong>137</strong> = SIGKILL (Linux OOM killer or Kubernetes <code>OOMKilled</code>, i.e., native/overhead memory exhausted — see the memory guide); <strong>143</strong> = SIGTERM (graceful termination, drain, or scale-down); on YARN, "Container killed by YARN for exceeding memory limits" is the cluster manager enforcing container size.</p>
+<h3 id="42-what-is-lost-and-what-is-not">4.2 What is lost and what is not</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Lost with the executor</th>
+<th>Survives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Running tasks (retried elsewhere)</td>
+<td>Data in the source system</td>
+</tr>
+<tr>
+<td>Cached/persisted blocks held by that executor (unless replicated)</td>
+<td>Checkpointed data on reliable storage</td>
+</tr>
+<tr>
+<td>Shuffle output held on that executor's local disk <strong>unless</strong> an external shuffle service (ESS) serves it</td>
+<td>Shuffle files served by a still-alive ESS (executor loss only, <strong>not node loss</strong>)</td>
+</tr>
+<tr>
+<td>Broadcast variable copy (re-fetched from the driver/peers on demand)</td>
+<td>Driver-side state</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="43-what-spark-does">4.3 What Spark does</h3>
+<ol>
+<li>Marks the executor lost, retries its running tasks (not charged against the task's failure count when the loss isn't the task's fault).</li>
+<li>Requests a replacement from the cluster manager (subject to quotas and application-level failure limits). Since 3.5, <strong><code>spark.executor.maxNumFailures</code></strong> (default: twice the executor count, minimum 3) together with <strong><code>spark.executor.failuresValidityInterval</code></strong> caps executor failures on YARN and on Kubernetes with the direct pod allocator, so a systemic problem (bad image, impossible memory request, poisoned data) fails the application instead of replacing executors forever; older YARN releases used <code>spark.yarn.max.executor.failures</code>. Check platform support for your version.</li>
+<li>Removes the lost executor's registered shuffle outputs and cached blocks from tracking; downstream tasks that need them either recompute or trigger stage resubmission (§5).</li>
+<li>If too many executors fail, the application as a whole fails (on YARN, bounded by executor failure limits; on Kubernetes, by pod-creation failure handling).</li>
+</ol>
+<p><strong>Node loss is worse than executor loss</strong> because the node's local disk goes with it: shuffle files and cached blocks stored there are gone <em>even if an external shuffle service was serving them</em>. Systemic mitigations: replicate cached data, use remote/decoupled shuffle storage, or accept recomputation (§5, §14).</p>
+<hr/>
+<h2 id="5-shuffle-data-loss-and-stage-retries">5. Shuffle Data Loss and Stage Retries</h2>
+<h3 id="51-fetchfailedexception">5.1 <code>FetchFailedException</code></h3>
+<p>When a reducer cannot fetch a map output (executor/node gone, file missing, corrupt block), the task fails with <code>FetchFailed</code>. This is <strong>not</strong> a task retry problem; the DAG scheduler's response is:</p>
+<ol>
+<li>Mark the map output(s) as lost (potentially all outputs on that executor/host, depending on shuffle-service settings).</li>
+<li><strong>Resubmit the producing map stage</strong> for only the missing partitions, then re-run the failed reduce stage.</li>
+<li>Repeat until success or until a stage has failed <strong><code>spark.stage.maxConsecutiveAttempts</code></strong> (default 4) times in a row, at which point the job aborts.</li>
+</ol>
+<p>A stage visibly <strong>re-running after it looked complete</strong> — in the UI, "skipped"/re-attempted stages with higher attempt numbers — is this recovery in action, not a hang. The real fix is to stop whatever is destroying shuffle data (OOM-killed executors, spot churn, aggressive scale-down, full local disks).</p>
+<p>Fetch-level resilience, before a <code>FetchFailed</code> is raised: <code>spark.shuffle.io.maxRetries</code> (default 3) and <code>spark.shuffle.io.retryWait</code> (default 5 s) retry transient network errors on each connection. Longer waits ride out brief node hiccups (GC pauses, short network blips) without invoking expensive stage recomputation. Shuffle block <strong>checksums</strong> (<code>spark.shuffle.checksum.enabled</code>, on by default in recent releases) and fetch-time corruption detection (<code>spark.shuffle.detectCorrupt</code>, default <code>true</code>) help catch corrupted shuffle data rather than silently reading garbage; a detected corruption surfaces as a fetch failure and triggers recomputation.</p>
+<p>Scope of what gets recomputed: by default, a <code>FetchFailed</code> un-registers only the map outputs of the <strong>exact executor</strong> that failed to serve them. When an external shuffle service serves files for the whole host, <code>spark.files.fetchFailure.unRegisterOutputOnHostOnFetchFailure</code> (default <code>false</code>) makes Spark un-register <strong>all outputs on that host</strong> at once, which avoids discovering the same host failure one fetch failure at a time.</p>
+<h3 id="52-ways-to-make-shuffle-data-survive">5.2 Ways to make shuffle data survive</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it protects against</th>
+<th>Limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>External shuffle service (ESS)</strong></td>
+<td>Executor death or removal (dynamic allocation); files served by a node-level daemon</td>
+<td>Lost if the <em>node</em> dies; needs ESS deployment (YARN aux service, standalone worker, K8s workarounds)</td>
+</tr>
+<tr>
+<td><strong>Shuffle tracking</strong> (<code>spark.dynamicAllocation.shuffleTracking.enabled</code>; enabled by default with dynamic allocation and no ESS since 3.4)</td>
+<td>Prevents the driver from removing an executor whose shuffle data is still needed</td>
+<td>Executors with needed shuffle data linger until the shuffle is no longer needed (cost); does not help if the executor <em>crashes</em></td>
+</tr>
+<tr>
+<td><strong>Graceful decommissioning</strong> (<code>spark.decommission.enabled</code>, <code>spark.storage.decommission.*</code>)</td>
+<td>Planned removal (spot notice, drain, scale-down): migrates shuffle and cached blocks to other executors first</td>
+<td>Needs warning time; no help for sudden crashes</td>
+</tr>
+<tr>
+<td><strong>Push-based shuffle</strong> (<code>spark.shuffle.push.enabled</code>, 3.2+, YARN with ESS)</td>
+<td>Merges shuffle blocks on remote nodes, giving a second copy and reducing small-block fetch failures</td>
+<td>YARN-focused; adds overhead; check support for your platform</td>
+</tr>
+<tr>
+<td><strong>Remote/disaggregated shuffle services</strong> (e.g., Apache Celeborn, Apache Uniffle)</td>
+<td>Shuffle data stored off the compute nodes; node loss no longer destroys it</td>
+<td>Extra infrastructure to operate; plugs in through Spark's shuffle APIs</td>
+</tr>
+<tr>
+<td><strong>Decommission fallback storage</strong> (<code>spark.storage.decommission.fallbackStorage.path</code>, 3.1+)</td>
+<td>When no peer executor can accept migrated shuffle blocks, they are written to a shared filesystem/object store and read from there</td>
+<td>Only helps <em>planned</em> decommissioning; adds I/O and a cleanup obligation</td>
+</tr>
+<tr>
+<td><strong>Kubernetes PVC reuse</strong> (<code>spark.kubernetes.driver.ownPersistentVolumeClaim</code>, <code>spark.kubernetes.driver.reusePersistentVolumeClaim</code>; PVC reuse since 3.2, shuffle recovery via the K8s local-disk shuffle plugin in later releases)</td>
+<td>A replacement executor reuses the lost executor's volume so its shuffle files can be recovered</td>
+<td>Kubernetes only; needs dynamically provisioned volumes; verify support in your version</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pick based on the failure you actually have: executor churn → ESS or shuffle tracking; planned node removal/spot → decommissioning; unexpected node loss at scale → decoupled shuffle.</p>
+<h3 id="53-why-a-long-shuffle-heavy-job-is-the-most-fragile-kind">5.3 Why a long shuffle-heavy job is the most fragile kind</h3>
+<p>A job with many sequential wide stages on cheap/preemptible capacity can enter a <strong>recomputation cascade</strong>: losing a node late in the job loses shuffle files from many <em>earlier</em> stages, forcing re-execution of upstream stages whose own inputs may also be lost. Break the chain by materializing intermediate results to durable storage at natural boundaries (§12), which converts "recompute from the start" into "resume from the last durable stage."</p>
+<hr/>
+<h2 id="6-driver-failures">6. Driver Failures</h2>
+<p>The driver holds the DAG, scheduler state, broadcast data, accumulators, and the result stage. <strong>Batch applications have no in-run driver recovery</strong>: if the driver dies, executors are released and the application ends.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Deployment</th>
+<th>What happens on driver death</th>
+<th>What to configure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Standalone, cluster mode</strong></td>
+<td>Application ends unless submitted with <code>--supervise</code>, which makes the Master restart the driver (the app reruns from the beginning)</td>
+<td><code>--supervise</code>; Master HA (§7)</td>
+</tr>
+<tr>
+<td><strong>YARN, cluster mode</strong></td>
+<td>The ApplicationMaster hosts the driver; YARN retries the <em>application attempt</em> up to <code>spark.yarn.maxAppAttempts</code> (bounded by the RM's <code>am.max-attempts</code>) — <strong>each attempt starts from scratch</strong></td>
+<td><code>spark.yarn.maxAppAttempts</code>, <code>spark.yarn.am.attemptFailuresValidityInterval</code> (so old failures don't permanently count against the limit)</td>
+</tr>
+<tr>
+<td><strong>YARN, client mode</strong></td>
+<td>Driver lives on the submitting host; if that host/session dies, the app dies</td>
+<td>Prefer cluster mode for production</td>
+</tr>
+<tr>
+<td><strong>Kubernetes</strong></td>
+<td>The driver pod is a single pod; if it dies, executors are cleaned up with it</td>
+<td>Run via a controller/orchestrator (Kubernetes Job with a restart policy, Spark Operator with <code>restartPolicy</code>)</td>
+</tr>
+<tr>
+<td><strong>Streaming query</strong></td>
+<td>Application restarts and <strong>resumes from the checkpoint</strong> (offsets and state), if supervision restarts it</td>
+<td>Supervision + a durable checkpoint (§13)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Spark Connect</strong> moves the session into a server process, so a client (notebook, script) disconnecting no longer implies the same failure as losing a classic driver, and recent releases add <em>reattachable execution</em> so a client can reconnect to a running query after a network drop. The Connect server then becomes the component to supervise and size, and a server crash still loses running work. Check your version's behavior before relying on it.</p>
+<p>Because a restarted batch driver <strong>re-executes the entire job</strong>, the real recovery strategy for batch is <strong>idempotent, restartable pipelines</strong> (§12), not clever Spark settings.</p>
+<p><strong>Prevent avoidable driver deaths</strong>: size <code>spark.driver.memory</code>; cap collected results (<code>spark.driver.maxResultSize</code>); don't <code>collect()</code>/<code>toPandas()</code> large data; bound broadcasts (<code>spark.sql.autoBroadcastJoinThreshold</code>, <code>spark.sql.broadcastTimeout</code>); watch driver GC; keep the driver off preemptible capacity; avoid excessive numbers of tiny jobs and listener events that bloat driver memory (event queue drops are a symptom).</p>
+<hr/>
+<h2 id="7-cluster-manager-and-infrastructure-failures">7. Cluster Manager and Infrastructure Failures</h2>
+<ul>
+<li><strong>Standalone:</strong> a single Master is a single point of failure for <em>scheduling new work</em>. Configure Master HA with ZooKeeper (<code>spark.deploy.recoveryMode=ZOOKEEPER</code>, <code>spark.deploy.zookeeper.url</code>) or filesystem-based single-node recovery. <strong>Already-running applications keep running</strong> during a Master failover; what is blocked is submitting applications and acquiring new executors until a new leader is elected and recovers state.</li>
+<li><strong>YARN:</strong> enable ResourceManager HA; node-health scripts and node labels keep applications off unhealthy hosts; capacity/fair scheduler queues plus preemption determine whether containers can be taken away (relevant for executor loss — §14).</li>
+<li><strong>Kubernetes:</strong> pods can be evicted (node pressure, drains, spot reclamation). Use PodDisruptionBudgets, priority classes, appropriate resource requests/limits, and decommissioning so evictions are graceful.</li>
+<li><strong>Storage and networking:</strong> object stores throttle (<code>503 SlowDown</code>), listings may be slow, namenode failover pauses HDFS clients, DNS and network partitions cause transient <code>ConnectException</code>/timeouts. Rely on connector-level retries (<code>fs.s3a.attempts.maximum</code>, <code>fs.s3a.retry.*</code>) and keep <code>spark.network.timeout</code> and shuffle retry settings generous enough to ride out brief outages without escalating to stage recomputation.</li>
+<li><strong>Catalog/metastore outages:</strong> a Hive Metastore (or other catalog) that is down or slow fails jobs at <em>planning</em> time, before any task runs, and can stall many jobs at once. Treat it as a tier-0 dependency: HA, connection retries, and alerting on planning latency.</li>
+<li><strong>Expiring credentials in long-running applications:</strong> Kerberos delegation tokens, cloud credentials, and database passwords can expire mid-run, producing failures that appear only after hours or days (a classic for streaming drivers). Configure principal/keytab or credential renewal for long-lived apps, and test a run longer than your shortest token lifetime.</li>
+<li><strong>Kubernetes debugging tip:</strong> executor pods are deleted on termination by default, which erases the evidence. Set <code>spark.kubernetes.executor.deleteOnTermination=false</code> while investigating <code>OOMKilled</code>/<code>Evicted</code> pods, and clean up afterwards.</li>
+</ul>
+<hr/>
+<h2 id="8-persistence-checkpointing-and-their-role-in-recovery">8. Persistence, Checkpointing, and Their Role in Recovery</h2>
+<h3 id="81-caching-is-a-performance-feature-not-durability">8.1 Caching is a performance feature, not durability</h3>
+<p><code>cache()</code>/<code>persist()</code> blocks are <strong>best-effort</strong>: they can be evicted under memory pressure and are lost with their executor. Losing a cached block never changes correctness — the partition is recomputed from lineage — it only costs time.</p>
+<ul>
+<li>Replicated storage levels (<code>MEMORY_ONLY_2</code>, <code>MEMORY_AND_DISK_2</code>) keep a second copy on another executor, so a single executor loss does not force recomputation of those blocks. Recent releases can <strong>proactively re-replicate</strong> lost block replicas (<code>spark.storage.replication.proactive</code>, enabled by default from Spark 4.0).</li>
+<li>Combine with decommissioning (<code>spark.storage.decommission.rddBlocks.enabled</code>) so cached blocks migrate off an executor that is about to leave.</li>
+</ul>
+<h3 id="82-checkpointing-truncates-lineage-and-survives-failures">8.2 Checkpointing truncates lineage and survives failures</h3>
+<p>A <strong>reliable checkpoint</strong> writes data to durable storage (HDFS/S3/etc.) and <strong>cuts the lineage</strong>: recovery after that point starts from the checkpointed files, not from the original source.</p>
+<pre data-language="python"><code class="language-python">spark.sparkContext.setCheckpointDir("s3://bucket/checkpoints/job-x")   # durable, shared storage
+
+df = (heavy_transform(df)).persist()     # persist first (see below)
+df = df.checkpoint(eager=True)           # Dataset API: materializes now, truncates lineage
+</code></pre>
+<p>Points that bite:</p>
+<ul>
+<li><strong>RDD checkpointing runs a <em>separate job</em> after the action</strong> to write the data, and recomputes the RDD unless it is already persisted — so <code>persist()</code> before <code>checkpoint()</code>. <code>Dataset.checkpoint(eager=True)</code> (the default) materializes immediately.</li>
+<li><strong><code>localCheckpoint()</code></strong> stores data on executors' local storage (fast, no durable write) and truncates lineage, but it is <strong>not fault-tolerant</strong>: losing the executor loses the checkpoint and the job fails or must recompute. Use it to shorten lineage for planning performance, not for durability.</li>
+<li>Checkpoint files are <strong>not cleaned up automatically</strong> by default (<code>spark.cleaner.referenceTracking.cleanCheckpoints=false</code>); manage the directory's lifecycle. Compression of RDD checkpoints (<code>spark.checkpoint.compress</code>) is off by default in older releases and on in Spark 4.1.</li>
+<li>Use it where lineage is genuinely long (iterative ML/graph algorithms) or where recomputation after a late-stage failure would be prohibitively expensive.</li>
+</ul>
+<h3 id="83-checkpoint-vs-cache-vs-writing-a-table">8.3 Checkpoint vs. cache vs. writing a table</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reuse within a job, losing it is fine</td>
+<td><code>cache()</code>/<code>persist()</code></td>
+</tr>
+<tr>
+<td>Bound lineage length in iterative algorithms</td>
+<td><code>checkpoint()</code> (or <code>localCheckpoint()</code> if durability is unnecessary)</td>
+</tr>
+<tr>
+<td>Survive driver loss or restart <strong>between pipeline stages</strong></td>
+<td><strong>Write an intermediate table/files</strong> (a real, named, validated output) — more useful than a checkpoint because it is inspectable, reusable, and not tied to one application</td>
+</tr>
+<tr>
+<td>Streaming progress/state</td>
+<td>Structured Streaming <code>checkpointLocation</code> (§13)</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="9-speculative-execution">9. Speculative Execution</h2>
+<p><strong>Speculation</strong> (<code>spark.speculation=true</code>, default <code>false</code>) launches a <strong>duplicate copy</strong> of a slow-running task on another executor; whichever finishes first wins and the other is killed.</p>
+<ul>
+<li><strong>What it fixes:</strong> <em>stragglers caused by the environment</em> — a degraded disk, a noisy neighbor, a temporarily slow node.</li>
+<li><strong>What it does not fix:</strong> data skew (a copy of a skewed task has the same huge input and is just as slow), bugs, or resource starvation. It also adds load, so enabling it on an already-saturated cluster can make things worse.</li>
+<li><strong>Tuning knobs:</strong> <code>spark.speculation.interval</code> (how often to check, default 100 ms), <code>spark.speculation.multiplier</code> and <code>spark.speculation.quantile</code> (how much slower than the median a task must be, and how much of the stage must be finished first), and <code>spark.speculation.minTaskRuntime</code> (don't speculate tiny tasks). <strong>Defaults changed in Spark 4.0</strong>: multiplier and quantile moved from 1.5 / 0.75 to <strong>3 / 0.9</strong> (more conservative); you can restore the earlier values explicitly. Newer releases also add efficiency-based criteria (<code>spark.speculation.efficiency.*</code>) to avoid duplicating tasks that are slow only because they have more data.</li>
+<li><strong>Safety:</strong> for files written through Hadoop output committers, the <strong>OutputCommitCoordinator</strong> guarantees only one attempt per partition commits, so speculation is safe for normal file/table writes. <strong>It is not safe for external side effects</strong> performed inside tasks (inserting into a database or calling an API from <code>foreachPartition</code>): both copies may execute the side effect. Either keep those writes idempotent or leave speculation off for such jobs.</li>
+<li>Speculation interacts with committer choice: algorithm "v2" of the Hadoop <code>FileOutputCommitter</code> writes task output directly to the final location and is <strong>unsafe with speculation</strong> or task retries because partial output from losing attempts can remain visible (§10).</li>
+</ul>
+<hr/>
+<h2 id="10-making-output-reliable-commit-protocols-and-write-semantics">10. Making Output Reliable: Commit Protocols and Write Semantics</h2>
+<p>Computation retries are only safe if <strong>output commits are atomic per task and per job</strong>. This is where many "Spark duplicated/lost my data" problems originate.</p>
+<h3 id="101-the-taskjob-commit-protocol">10.1 The task/job commit protocol</h3>
+<p>For file-based sinks, tasks write to a <strong>temporary attempt directory</strong>; a task commit promotes that attempt's files; a job commit finalizes the whole job. The <code>OutputCommitCoordinator</code> on the driver authorizes exactly one attempt per partition to commit (other attempts get <code>TaskCommitDenied</code>), which is why retries and speculation do not produce duplicate files for normal Spark writes.</p>
+<h3 id="102-committer-algorithms-and-storage-systems">10.2 Committer algorithms and storage systems</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Committer</th>
+<th>Behavior</th>
+<th>Reliability notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>FileOutputCommitter</code> v1</strong></td>
+<td>Task commit renames to a job-attempt directory; <strong>job commit renames to the final location</strong></td>
+<td>Two-step; failed/aborted jobs don't leave final data; but job commit does many renames (slow on object stores)</td>
+</tr>
+<tr>
+<td><strong><code>FileOutputCommitter</code> v2</strong></td>
+<td>Task commit moves files <strong>directly to the final directory</strong></td>
+<td>Faster, but a job that fails midway <strong>leaves partial output visible</strong>, and failed/speculative attempts can leave stray files — avoid where correctness matters</td>
+</tr>
+<tr>
+<td><strong>Cloud-aware committers</strong> (S3A <em>staging</em>/<em>magic</em> committers; Hadoop manifest committer for ABFS/GCS)</td>
+<td>Avoid rename-as-commit; use multipart-upload completion or a manifest to commit atomically-ish</td>
+<td>Required for correct, fast writes on object stores, where <strong>rename is copy+delete and not atomic</strong>. Check your platform's defaults (Spark 4.1 defaults to the Magic committer for S3 buckets)</td>
+</tr>
+<tr>
+<td><strong>Table formats (Delta, Iceberg, Hudi)</strong></td>
+<td>Commit = atomic metadata/transaction-log update</td>
+<td>Readers see all-or-nothing snapshots; the right answer for production tables</td>
+</tr>
+</tbody>
+</table></div>
+<p>On every file-based layout, a successful job writes a <strong><code>_SUCCESS</code> marker</strong> at job commit. Downstream consumers should treat a directory without <code>_SUCCESS</code> as incomplete. (Table formats make this unnecessary.)</p>
+<h3 id="103-save-modes-and-what-a-retry-does">10.3 Save modes and what a retry does</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Retry/rerun consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>append</code></td>
+<td><strong>A rerun appends again → duplicates.</strong> Retrying a whole job after partial success is dangerous unless writes are idempotent or the target is partitioned and overwritten per run</td>
+</tr>
+<tr>
+<td><code>overwrite</code> (default <strong>static</strong> partition overwrite)</td>
+<td>For path-based sinks, Spark <strong>deletes the existing target before writing</strong>; if the job fails mid-write you can be left with <strong>less data than before the run</strong>. Static overwrite of a partitioned table also drops <em>all</em> partitions, not just the ones in the new data</td>
+</tr>
+<tr>
+<td><code>overwrite</code> with <code>spark.sql.sources.partitionOverwriteMode=dynamic</code></td>
+<td>Only partitions present in the new data are replaced — much safer for daily/hourly reruns</td>
+</tr>
+<tr>
+<td><code>errorifexists</code> (default) / <code>ignore</code></td>
+<td>Safe against duplicates, but a rerun after partial failure may fail or silently skip — design explicit cleanup</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Reliable write patterns</strong></p>
+<ol>
+<li><strong>Write-then-publish:</strong> write to a staging path, validate (row counts, null checks, schema), then atomically publish (rename on HDFS, table-format commit, <code>ALTER TABLE ... ADD PARTITION</code>/swap a view or pointer).</li>
+<li><strong>Partition-scoped, idempotent reruns:</strong> key each run by logical time (date/hour) and overwrite that partition dynamically.</li>
+<li><strong>Upsert/MERGE</strong> on natural keys for tables that receive late/corrected data.</li>
+<li><strong>Never write the same path concurrently</strong> from two jobs.</li>
+<li><strong>Prefer a table format</strong> on object stores; hand-rolled rename-based protocols are the usual source of partial-output incidents.</li>
+<li><strong>Keep a rollback path.</strong> Table formats retain prior snapshots (time travel/<code>RESTORE</code>, snapshot rollback), so a bad or partial write can be reverted instead of rebuilt. For plain files, keep the previous published version until the new one is validated.</li>
+</ol>
+<h3 id="104-external-sinks-jdbc-kafka-nosql-and-apis">10.4 External sinks: JDBC, Kafka, NoSQL, and APIs</h3>
+<p>Task/job commit protocols protect <strong>files</strong>. They do nothing for external systems, where retries and speculation can repeat a side effect.</p>
+<ul>
+<li><strong>JDBC writes:</strong> each task writes its partition in its own transaction(s); there is <strong>no job-level transaction</strong>. A failed job leaves behind the data committed by tasks that already succeeded (partial output), and a task that committed but whose executor died before reporting is <strong>retried, inserting duplicates</strong>. Mitigate by writing to a <strong>staging table</strong> and then publishing with a single <code>MERGE</code>/<code>INSERT ... SELECT</code>/table swap, or by upserting on a natural or idempotency key. Limit <code>numPartitions</code> so parallel writers don't overwhelm the database.</li>
+<li><strong>Kafka batch writes</strong> (<code>df.write.format("kafka")</code>): at-least-once; retried or speculated tasks can duplicate records. Include a deterministic key/ID and dedupe downstream.</li>
+<li><strong>NoSQL and HTTP APIs:</strong> use idempotent operations (put-by-key, conditional writes, idempotency keys), bounded concurrency and exponential backoff so a retry storm doesn't take down the target, and client-side timeouts (§15.1).</li>
+<li><strong>Pattern:</strong> make external writes the <strong>last</strong> step, perform them via <code>foreachPartition</code> (or <code>foreachBatch</code> in streaming) with an idempotent upsert, and record a <code>run_id</code> for auditing. Turn speculation off for jobs whose external writes cannot be made idempotent.</li>
+</ul>
+<hr/>
+<h2 id="11-bad-data-corrupt-files-and-fail-fast-vs-fail-safe">11. Bad Data, Corrupt Files, and Fail-Fast vs. Fail-Safe</h2>
+<p>Not all failures are infrastructure. A single malformed record can fail a four-hour job on its fourth retry. The design choice is <strong>fail-fast</strong> (stop and alert) vs. <strong>fail-safe</strong> (isolate bad data and continue) — and it should be deliberate.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Controls</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>CSV/JSON parsing</strong></td>
+<td><code>mode</code>: <code>PERMISSIVE</code> (default; nulls plus optional <code>_corrupt_record</code> column via <code>columnNameOfCorruptRecord</code>), <code>DROPMALFORMED</code>, <code>FAILFAST</code></td>
+<td><code>PERMISSIVE</code> silently nulls bad fields unless you inspect the corrupt column; <code>DROPMALFORMED</code> loses data silently</td>
+</tr>
+<tr>
+<td><strong>Corrupt or truncated files</strong></td>
+<td><code>spark.sql.files.ignoreCorruptFiles</code> (default <code>false</code>), <code>spark.files.ignoreCorruptFiles</code> for RDD APIs</td>
+<td>Turning it on skips unreadable files <strong>silently</strong> — convenient, but you can lose data without noticing. Rows already read from a partially corrupt file are still returned, so you may get <em>part</em> of a file. If enabled, also count and alert on skipped files. In Spark 4.0+ use the <code>spark.sql.files.*</code> settings for DataFrame/SQL reads; the core <code>spark.files.*</code> ones apply to RDD APIs</td>
+</tr>
+<tr>
+<td><strong>Vanished files</strong></td>
+<td><code>spark.sql.files.ignoreMissingFiles</code> (default <code>false</code>)</td>
+<td>Helps against files deleted between listing and read; same silent-loss warning</td>
+</tr>
+<tr>
+<td><strong>Invalid casts/overflow</strong></td>
+<td>ANSI SQL mode (<code>spark.sql.ansi.enabled</code>; <strong>default <code>true</code> from Spark 4.0</strong>, <code>false</code> before)</td>
+<td>ANSI mode throws on overflow and invalid casts instead of returning NULL — a fail-fast safeguard against silent corruption. Use <code>try_cast</code>, <code>try_divide</code>, etc., where NULL-on-error is intended</td>
+</tr>
+<tr>
+<td><strong>Schema drift</strong></td>
+<td>Explicit schemas, schema-merge options, contract checks</td>
+<td>Fail early on unexpected types/columns rather than writing garbage</td>
+</tr>
+<tr>
+<td><strong>UDF exceptions</strong></td>
+<td>Wrap risky parsing in <code>try/except</code>/<code>Try</code>, return a status column</td>
+<td>An uncaught exception in a UDF fails the task four times and aborts the job</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The quarantine (dead-letter) pattern</strong></p>
+<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+from pyspark.sql.types import StructType, StructField, LongType, TimestampType, StringType
+
+# The corrupt-record column MUST be part of the schema, otherwise PERMISSIVE mode has nowhere to put it
+schema = StructType([
+    StructField("id", LongType()),
+    StructField("ts", TimestampType()),
+    StructField("_corrupt", StringType()),
+])
+
+parsed = (raw
+    .withColumn("p", F.from_json("value", schema,
+        {"mode": "PERMISSIVE", "columnNameOfCorruptRecord": "_corrupt"}))
+    .select("value", "p.*")
+    .cache())                                   # parse once; reused by the counts and both writes
+
+bad = parsed.filter(F.col("_corrupt").isNotNull()).select("value", "_corrupt")
+good = parsed.filter(F.col("_corrupt").isNull()).drop("value", "_corrupt")
+
+total, bad_n = parsed.count(), bad.count()
+
+# 1) Keep the evidence first, so a failed gate does not destroy it
+bad.write.mode("append").saveAsTable("quarantine.events_bad")
+
+# 2) Fail-fast gate BEFORE publishing anything downstream
+assert bad_n / max(total, 1) &lt; 0.01, f"bad-record ratio {bad_n / max(total, 1):.2%} exceeds threshold"
+
+# 3) Publish the good rows (use an idempotent write in real pipelines; see sections 10 and 12)
+good.write.mode("append").saveAsTable("silver.events")
+parsed.unpersist()
+</code></pre>
+<p>Combine the two: <em>tolerate</em> a small, measured amount of bad data (quarantined and visible) while <strong>failing loudly</strong> if the ratio crosses a threshold — otherwise an upstream format change quietly turns your table into NULLs. (Some platforms offer built-in bad-record paths, but the pattern above works everywhere.)</p>
+<hr/>
+<h2 id="12-designing-idempotent-restartable-pipelines">12. Designing Idempotent, Restartable Pipelines</h2>
+<p>Because a restarted driver reruns the job from the beginning, <strong>batch reliability is mostly a property of your pipeline design</strong>.</p>
+<p><strong>Principles</strong></p>
+<ol>
+<li><strong>Idempotent by construction:</strong> running the same job twice for the same input window produces the same final state. Overwrite-by-partition, MERGE, deterministic IDs, and atomic publish achieve this; blind appends do not.</li>
+<li><strong>Deterministic transformations:</strong> derive IDs/timestamps from data, not from <code>uuid()</code>/<code>now()</code> at run time; seed any randomness; sort before operations that depend on order.</li>
+<li><strong>Stage boundaries with durable intermediates:</strong> write bronze → silver → gold (or equivalent) so a failure resumes at the failed stage, not at the source.</li>
+<li><strong>Small, window-scoped jobs:</strong> process one date/hour per run; failures and reruns affect one partition.</li>
+<li><strong>Run identity and bookmarks:</strong> record <code>(job, window, run_id, status)</code> in a control table; skip or overwrite already-completed windows deterministically.</li>
+<li><strong>Validation gates:</strong> row counts, uniqueness, null rates, referential checks <em>before</em> publishing; fail the run (and keep the previous good data live) when gates fail.</li>
+<li><strong>Retries at the right layer:</strong> let Spark retry tasks/stages; let the orchestrator retry <strong>whole jobs</strong> with backoff only if jobs are idempotent; cap retries; alert after the cap.</li>
+<li><strong>Side effects last and keyed:</strong> external writes (databases, APIs) should be the final step, idempotent (upsert/<code>INSERT ... ON CONFLICT</code>, idempotency keys), and ideally batched through <code>foreachPartition</code> with a deduplication key.</li>
+<li><strong>Time-bounded everything:</strong> timeouts on external calls inside tasks so a hung dependency does not stall the stage until the heartbeat machinery gives up.</li>
+</ol>
+<p><strong>Exactly-once effects in batch</strong> are therefore achieved by <em>deterministic recomputation + atomic or idempotent output</em> — not by anything the engine does automatically for external systems.</p>
+<hr/>
+<h2 id="13-streaming-fault-tolerance-summary">13. Streaming Fault Tolerance (Summary)</h2>
+<p>The complete treatment is in the Structured Streaming guide; the essentials:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Replayable source + offset log</strong></td>
+<td>Each micro-batch's offset range is durably logged <em>before</em> processing, so a failed batch is replayed with the identical range</td>
+</tr>
+<tr>
+<td><strong>Commit log</strong></td>
+<td>Marks batches as complete; tells recovery where to resume</td>
+</tr>
+<tr>
+<td><strong>Versioned state store + checkpoint</strong></td>
+<td>State updates are tied to batch versions; a replay overwrites a partial attempt; state is restored from the checkpoint after restart</td>
+</tr>
+<tr>
+<td><strong>Idempotent/transactional sink</strong></td>
+<td>Makes replaying a batch harmless (duplicates avoided)</td>
+</tr>
+<tr>
+<td><strong>Driver supervision</strong></td>
+<td>Something external must restart a failed streaming driver; the engine then resumes from the checkpoint</td>
+</tr>
+</tbody>
+</table></div>
+<p>Key gotchas that are fault-tolerance issues: <strong>end-to-end exactly-once needs replayable inputs, compatible checkpoint/commit protocols, deterministic processing, and an atomic or idempotent sink</strong>; <code>spark.sql.shuffle.partitions</code> is <strong>fixed per stateful checkpoint</strong>; checkpoints are bound to query logic compatibility; watch watermark stalls and unbounded state; <code>failOnDataLoss</code> guards against silently skipping data that Kafka retention deleted.</p>
+<hr/>
+<h2 id="14-spotpreemptible-capacity-and-graceful-decommissioning">14. Spot/Preemptible Capacity and Graceful Decommissioning</h2>
+<p>Spot and preemptible instances reduce cost but make executor loss <strong>routine</strong>. Without mitigation, frequent loss produces constant task retries, lost cached blocks, and <code>FetchFailed</code>-driven stage recomputation.</p>
+<p><strong>Mitigations (layered)</strong></p>
+<ol>
+<li><strong>Graceful decommissioning:</strong> <code>spark.decommission.enabled=true</code> with <code>spark.storage.decommission.enabled</code>, <code>.shuffleBlocks.enabled</code>, and <code>.rddBlocks.enabled</code> lets an executor receiving a termination notice <strong>migrate its shuffle and cached blocks to peers</strong> before dying. Requires a platform that delivers the preemption signal and enough warning time (often tens of seconds to a couple of minutes).</li>
+<li><strong>Keep critical components on stable capacity:</strong> driver, and ideally any executors holding irreplaceable state, on on-demand instances; stateless task executors on spot.</li>
+<li><strong>Shuffle durability:</strong> external shuffle service / shuffle tracking for executor churn; remote shuffle services when node loss is expected.</li>
+<li><strong>Replicate expensive cached data</strong> (<code>_2</code> levels) or accept recompute.</li>
+<li><strong>Diversify and over-provision:</strong> multiple instance types/zones reduce correlated reclamation; slight over-provisioning absorbs losses.</li>
+<li><strong>Make jobs resumable</strong> (§12) — decommissioning shrinks recomputation, it doesn't eliminate it.</li>
+<li><strong>Bound the damage:</strong> <code>spark.stage.maxConsecutiveAttempts</code> and a sensible <code>spark.excludeOnFailure</code> configuration so a pathological churn period fails fast rather than looping.</li>
+</ol>
+<hr/>
+<h2 id="15-timeouts-heartbeats-and-cascading-failures">15. Timeouts, Heartbeats, and Cascading Failures</h2>
+<p>Many "mysterious" failures are timeout interactions:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Role</th>
+<th>Failure when mistuned</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.executor.heartbeatInterval</code></td>
+<td>10s</td>
+<td>Executor → driver heartbeat frequency</td>
+<td>Must be <strong>well below</strong> <code>spark.network.timeout</code></td>
+</tr>
+<tr>
+<td><code>spark.network.timeout</code></td>
+<td>120s</td>
+<td>Default for most network timeouts (RPC ask, shuffle connections)</td>
+<td>Too low: GC pauses/transient stalls mark healthy executors lost; too high: real failures detected slowly</td>
+</tr>
+<tr>
+<td><code>spark.rpc.askTimeout</code> / <code>spark.rpc.lookupTimeout</code></td>
+<td>follow <code>network.timeout</code></td>
+<td>Driver/executor RPC waits</td>
+<td>Cascading <code>TimeoutException</code>s under load</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.io.maxRetries</code> / <code>retryWait</code></td>
+<td>3 / 5s</td>
+<td>Transient fetch failure tolerance</td>
+<td>Too low → needless stage recomputation</td>
+</tr>
+<tr>
+<td><code>spark.sql.broadcastTimeout</code></td>
+<td>300s</td>
+<td>Time allowed to build and broadcast a broadcast-join side</td>
+<td>"Could not execute broadcast in 300 secs" even when the data is small but its upstream is slow</td>
+</tr>
+<tr>
+<td><code>spark.executor.heartbeat.maxFailures</code></td>
+<td>60</td>
+<td>Consecutive failed heartbeats before an executor shuts itself down</td>
+<td>Without it, an executor that cannot reach the driver would linger as a zombie</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A classic cascade:</strong> a long full-GC pause on a large heap → no heartbeat → driver declares executor lost → its shuffle data is gone → <code>FetchFailed</code> → stage resubmission → extra load → more GC pressure. The remedy is addressing the root cause (heap sizing, state/partition size, off-heap, G1 tuning) <em>and</em> giving the timeouts enough slack to ride out transient pauses, rather than just raising retry counts.</p>
+<h3 id="151-hung-tasks-spark-has-no-per-task-timeout">15.1 Hung tasks: Spark has no per-task timeout</h3>
+<p>Heartbeats prove the <em>executor</em> is alive, not that a <em>task</em> is making progress. A task blocked on a dead network call, a deadlocked library, or an infinite loop can run forever while everything looks healthy: no failure, no retry, a stage stuck at 99%.</p>
+<ul>
+<li><strong>Put timeouts on every external call inside tasks</strong> (HTTP, JDBC, RPC, object-store clients). This is the primary defense.</li>
+<li><strong>Speculation can rescue environmental stalls</strong>, but a copy that calls the same hung dependency will hang too.</li>
+<li><strong>Set a job-level timeout and kill policy in the orchestrator</strong>, sized from historical runtimes, so a stuck application is killed and retried instead of occupying the cluster for days.</li>
+<li><strong>Alert on long-running tasks</strong> with a <code>SparkListener</code> or the metrics system (task running far longer than the stage median), which also catches skew early.</li>
+<li><strong>Zombie tasks:</strong> when Spark kills a task (speculation loser, cancelled job), the task thread may keep running if user code ignores interruption. <code>spark.task.reaper.enabled</code> (default <code>false</code>) enables a monitor that watches killed tasks and can escalate (<code>spark.task.reaper.killTimeout</code>) to killing the executor JVM so leaked threads don't hold resources.</li>
+</ul>
+<hr/>
+<h2 id="16-observability-and-failure-diagnosis">16. Observability and Failure Diagnosis</h2>
+<h3 id="161-instrument-before-you-need-it">16.1 Instrument before you need it</h3>
+<ul>
+<li><strong>Event logs</strong> (<code>spark.eventLog.enabled=true</code>, <code>spark.eventLog.dir</code>) feed the <strong>History Server</strong>, the only way to inspect a finished or crashed application's stages, tasks, executors, and SQL plans. For long-running applications enable <strong>rolling event logs</strong> (<code>spark.eventLog.rolling.enabled</code>) so a single huge file doesn't become unreadable or unmanageable; a crashed application leaves an in-progress log that the History Server can usually still read.</li>
+<li><strong>Aggregated executor logs</strong> (YARN log aggregation; Kubernetes log shipping) — executor logs vanish with the container otherwise.</li>
+<li><strong><code>SparkListener</code></strong> hooks (<code>onTaskEnd</code>, <code>onExecutorRemoved</code>, <code>onStageCompleted</code>, <code>onJobEnd</code>) to export failures, retry counts, and executor-loss reasons to your monitoring system.</li>
+<li><strong>Metrics system</strong> (JVM, executor, shuffle metrics) to Prometheus/Graphite; track executor loss rate, task failure rate, shuffle fetch wait, GC time, and spill.</li>
+<li><strong>Application-level counters:</strong> rows read/written, bad-record counts, validation results, stored in a run-control table (not transformation-side accumulators).</li>
+</ul>
+<h3 id="162-diagnose-by-classifying-the-failure">16.2 Diagnose by classifying the failure</h3>
+<ol>
+<li><strong>Find the root cause, not the last error.</strong> The stack trace that aborts the job is usually <code>Job aborted due to stage failure: Task N in stage S failed 4 times</code>; the real problem is the <strong>first</strong> <code>Caused by:</code> and the failure reason of the <strong>first failed attempt</strong>.</li>
+<li><strong>Classify the failed attempt's reason</strong> (Spark UI → Stages → failed tasks, or driver logs):</li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Reason string (typical)</th>
+<th>Meaning</th>
+<th>Look at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExceptionFailure</code> / your exception</td>
+<td>Bug or bad data</td>
+<td>Stack trace; the offending partition/records; deterministic reproduction</td>
+</tr>
+<tr>
+<td><code>ExecutorLostFailure ... Container killed by YARN for exceeding memory limits</code> / exit 137 / <code>OOMKilled</code></td>
+<td>Overhead/native memory over container limit</td>
+<td><code>memoryOverhead</code>, PySpark/RocksDB/off-heap use (memory guide)</td>
+</tr>
+<tr>
+<td><code>java.lang.OutOfMemoryError</code> / exit 52</td>
+<td>Heap exhaustion</td>
+<td>Partition size, skew, caching, <code>collect()</code>, memory guide</td>
+</tr>
+<tr>
+<td><code>FetchFailedException</code></td>
+<td>Lost/corrupt shuffle data</td>
+<td>Why the executor/node vanished; ESS/decommissioning (§5)</td>
+</tr>
+<tr>
+<td><code>Connection reset</code>, <code>TimeoutException</code>, <code>Heartbeat ... timed out</code></td>
+<td>Network stall or GC pause</td>
+<td>GC logs, <code>network.timeout</code>, node health</td>
+</tr>
+<tr>
+<td><code>No space left on device</code></td>
+<td>Local disk full (spill/shuffle)</td>
+<td><code>spark.local.dir</code>, skew, <code>/tmp</code> and log accumulation</td>
+</tr>
+<tr>
+<td><code>Could not execute broadcast in N secs</code></td>
+<td>Broadcast build too slow</td>
+<td><code>spark.sql.broadcastTimeout</code>, upstream cost</td>
+</tr>
+<tr>
+<td><code>TaskCommitDenied</code>/<code>FileAlreadyExistsException</code></td>
+<td>Commit conflicts or stale output dirs</td>
+<td>Output committer, leftover <code>_temporary</code>, concurrent writers</td>
+</tr>
+<tr>
+<td><code>Total size of serialized results ... bigger than spark.driver.maxResultSize</code></td>
+<td>Too much data returned to the driver</td>
+<td>Avoid <code>collect()</code>; raise limit deliberately</td>
+</tr>
+<tr>
+<td><code>SparkException: Job ... cancelled because SparkContext was shut down</code></td>
+<td>Driver/app terminated externally</td>
+<td>Orchestrator/cluster-manager logs, driver OOM</td>
+</tr>
+</tbody>
+</table></div>
+<ol start="3">
+<li><strong>Decide whether it is transient or deterministic.</strong> If the same task fails four times identically, retries cannot help — fix the code/data. If failures move around between executors, suspect infrastructure.</li>
+<li><strong>Check scale effects:</strong> failures that appear only at scale are usually skew, memory, or timeouts rather than logic.</li>
+</ol>
+<hr/>
+<h2 id="17-testing-resilience">17. Testing Resilience</h2>
+<p>Reliability you haven't tested is a hypothesis.</p>
+<ul>
+<li><strong>Fail-fast in development:</strong> run with <code>spark.task.maxFailures=1</code> so deterministic bugs surface immediately rather than after four retries.</li>
+<li><strong>Kill executors/nodes</strong> during a representative run (<code>kill -9</code> an executor JVM, delete a K8s pod, drain a node) and verify: the job completes, results are identical, and recovery time is acceptable.</li>
+<li><strong>Inject faults in transformations:</strong> throw randomly (seeded) in a test UDF to exercise task retries and confirm there are no side-effect duplicates.</li>
+<li><strong>Simulate shuffle loss:</strong> remove shuffle files or kill an executor <em>after</em> a shuffle stage and confirm stage resubmission behaves.</li>
+<li><strong>Rerun idempotency tests:</strong> execute the same job twice for the same window, and also run it again after killing it mid-write; assert output equality and no duplicates or partial files.</li>
+<li><strong>Restart drills for streaming:</strong> stop and restart queries at awkward points; verify no loss/duplication (see the streaming guide's crash-point table).</li>
+<li><strong>Backfill/disaster drills:</strong> rebuild a table from the source of truth using the same code path production uses.</li>
+<li><strong>Chaos at the dependencies:</strong> throttle object-store requests, fail a database write, delay a shuffle fetch.</li>
+</ul>
+<hr/>
+<h2 id="18-failure-scenario-matrix">18. Failure-Scenario Matrix</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Detected by</th>
+<th>Spark's response</th>
+<th>Cost</th>
+<th>Make it cheaper</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task throws transient exception</td>
+<td>Task failure</td>
+<td>Retry (up to 4) on another executor</td>
+<td>One task re-run</td>
+<td>Exclusion on flaky nodes</td>
+</tr>
+<tr>
+<td>Task throws deterministic exception</td>
+<td>Same failure ×4</td>
+<td>Stage fails, job aborts</td>
+<td>Wasted retries</td>
+<td>Fix code/data; <code>maxFailures=1</code> in dev; quarantine bad data</td>
+</tr>
+<tr>
+<td>Executor OOM / killed</td>
+<td>Heartbeat loss / exit code</td>
+<td>Replace executor; retry its tasks; lose its shuffle/cache</td>
+<td>Tasks + possible stage recompute</td>
+<td>Right-size memory/overhead; ESS; replication</td>
+</tr>
+<tr>
+<td>Node lost (spot/hardware)</td>
+<td>Cluster manager + heartbeats</td>
+<td>As above, <em>plus</em> all node-local shuffle/cache gone</td>
+<td>Possibly large recompute</td>
+<td>Decommissioning; remote shuffle; replicate cache</td>
+</tr>
+<tr>
+<td>Shuffle file corrupt/missing</td>
+<td><code>FetchFailed</code></td>
+<td>Recompute producing stage's missing partitions</td>
+<td>One stage (or a cascade)</td>
+<td>Retry waits; checksums; durable shuffle</td>
+</tr>
+<tr>
+<td>Straggler task</td>
+<td>Speculation heuristics</td>
+<td>Duplicate task, first wins</td>
+<td>Extra resources</td>
+<td>Speculation + idempotent side effects</td>
+</tr>
+<tr>
+<td>Driver dies (batch)</td>
+<td>Cluster manager</td>
+<td>Application ends / new attempt from scratch</td>
+<td>Whole job</td>
+<td>Idempotent restartable pipeline; staged outputs</td>
+</tr>
+<tr>
+<td>Driver dies (streaming)</td>
+<td>Supervisor</td>
+<td>Restart; resume from checkpoint</td>
+<td>Brief gap; replay of in-flight batch</td>
+<td>Supervision; idempotent sink</td>
+</tr>
+<tr>
+<td>Master/RM down</td>
+<td>Cluster manager</td>
+<td>Running apps continue; no new executors</td>
+<td>New work blocked</td>
+<td>Master/RM HA</td>
+</tr>
+<tr>
+<td>Output partially written</td>
+<td>Missing <code>_SUCCESS</code>; validation</td>
+<td>None automatic</td>
+<td>Bad/partial data visible</td>
+<td>Cloud committers or table formats; write-then-publish</td>
+</tr>
+<tr>
+<td>Bad records in input</td>
+<td>Parse errors / <code>_corrupt_record</code></td>
+<td>Depends on <code>mode</code></td>
+<td>Silent loss or job failure</td>
+<td>Quarantine + ratio gate</td>
+</tr>
+<tr>
+<td>Source data deleted/changed mid-job</td>
+<td><code>FileNotFoundException</code>, inconsistent reads</td>
+<td>Fail (or silently skip with <code>ignoreMissingFiles</code>)</td>
+<td>Failed or wrong job</td>
+<td>Snapshot-isolated table formats; immutable inputs</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="19-configuration-reference">19. Configuration Reference</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.task.maxFailures</code></td>
+<td>4</td>
+<td>Task attempts before the job aborts</td>
+</tr>
+<tr>
+<td><code>spark.stage.maxConsecutiveAttempts</code></td>
+<td>4</td>
+<td>Consecutive stage attempts (fetch-failure retries) before abort</td>
+</tr>
+<tr>
+<td><code>spark.excludeOnFailure.enabled</code></td>
+<td>false</td>
+<td>Stop scheduling on repeatedly failing executors/nodes (3.1+; formerly <code>spark.blacklist.*</code>)</td>
+</tr>
+<tr>
+<td><code>spark.excludeOnFailure.timeout</code></td>
+<td>1h</td>
+<td>How long an excluded resource stays excluded</td>
+</tr>
+<tr>
+<td><code>spark.excludeOnFailure.killExcludedExecutors</code></td>
+<td>false</td>
+<td>Kill executors that become excluded</td>
+</tr>
+<tr>
+<td><code>spark.speculation</code></td>
+<td>false</td>
+<td>Enable speculative duplicate tasks</td>
+</tr>
+<tr>
+<td><code>spark.speculation.multiplier</code> / <code>.quantile</code></td>
+<td>1.5 / 0.75 (≤3.x); <strong>3 / 0.9 (4.0+)</strong></td>
+<td>How slow and how far into the stage before speculating</td>
+</tr>
+<tr>
+<td><code>spark.speculation.minTaskRuntime</code></td>
+<td>60s</td>
+<td>Minimum runtime before a task can be speculated</td>
+</tr>
+<tr>
+<td><code>spark.executor.heartbeatInterval</code></td>
+<td>10s</td>
+<td>Executor heartbeat period</td>
+</tr>
+<tr>
+<td><code>spark.executor.heartbeat.maxFailures</code></td>
+<td>60</td>
+<td>Failed heartbeats before an executor exits</td>
+</tr>
+<tr>
+<td><code>spark.executor.maxNumFailures</code> / <code>spark.executor.failuresValidityInterval</code></td>
+<td>2× executors (min 3) / unset (3.5+)</td>
+<td>Cap executor failures on YARN/K8s so systemic problems fail the app</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.detectCorrupt</code></td>
+<td>true</td>
+<td>Detect corrupted shuffle blocks at fetch time</td>
+</tr>
+<tr>
+<td><code>spark.files.fetchFailure.unRegisterOutputOnHostOnFetchFailure</code></td>
+<td>false</td>
+<td>Un-register all shuffle outputs on a host after a fetch failure</td>
+</tr>
+<tr>
+<td><code>spark.storage.decommission.fallbackStorage.path</code></td>
+<td>unset</td>
+<td>Shared storage for shuffle blocks that cannot be migrated to a peer</td>
+</tr>
+<tr>
+<td><code>spark.task.reaper.enabled</code></td>
+<td>false</td>
+<td>Monitor killed tasks and escalate if they won't die</td>
+</tr>
+<tr>
+<td><code>spark.network.timeout</code></td>
+<td>120s</td>
+<td>Default network/RPC timeout</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.io.maxRetries</code> / <code>retryWait</code></td>
+<td>3 / 5s</td>
+<td>Transient shuffle fetch retries</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.checksum.enabled</code></td>
+<td>true (recent releases)</td>
+<td>Detect corrupted shuffle data</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.service.enabled</code></td>
+<td>false</td>
+<td>External shuffle service (survives executor loss, not node loss)</td>
+</tr>
+<tr>
+<td><code>spark.dynamicAllocation.shuffleTracking.enabled</code></td>
+<td>true with dynamic allocation and no ESS (3.4+)</td>
+<td>Keep executors that hold needed shuffle data</td>
+</tr>
+<tr>
+<td><code>spark.decommission.enabled</code></td>
+<td>false</td>
+<td>Graceful executor decommissioning</td>
+</tr>
+<tr>
+<td><code>spark.storage.decommission.enabled</code> / <code>.shuffleBlocks.enabled</code> / <code>.rddBlocks.enabled</code></td>
+<td>false</td>
+<td>Migrate cached/shuffle blocks off a leaving executor</td>
+</tr>
+<tr>
+<td><code>spark.storage.replication.proactive</code></td>
+<td>true (4.0+); false earlier</td>
+<td>Re-replicate lost cached block replicas</td>
+</tr>
+<tr>
+<td><code>spark.cleaner.referenceTracking.cleanCheckpoints</code></td>
+<td>false</td>
+<td>Auto-delete checkpoint files when references go away</td>
+</tr>
+<tr>
+<td><code>spark.checkpoint.compress</code></td>
+<td>false (true in 4.1)</td>
+<td>Compress RDD checkpoints</td>
+</tr>
+<tr>
+<td><code>spark.sql.files.ignoreCorruptFiles</code> / <code>ignoreMissingFiles</code></td>
+<td>false / false</td>
+<td>Skip unreadable/vanished files (silently)</td>
+</tr>
+<tr>
+<td><code>spark.sql.sources.partitionOverwriteMode</code></td>
+<td>static</td>
+<td><code>dynamic</code> replaces only partitions present in the new data</td>
+</tr>
+<tr>
+<td><code>spark.sql.execution.sortBeforeRepartition</code></td>
+<td>true</td>
+<td>Keep round-robin repartition deterministic under recomputation</td>
+</tr>
+<tr>
+<td><code>spark.sql.ansi.enabled</code></td>
+<td>false (≤3.x); <strong>true (4.0+)</strong></td>
+<td>Throw on overflow/invalid cast instead of returning NULL</td>
+</tr>
+<tr>
+<td><code>spark.sql.broadcastTimeout</code></td>
+<td>300s</td>
+<td>Broadcast build timeout</td>
+</tr>
+<tr>
+<td><code>spark.driver.maxResultSize</code></td>
+<td>1g</td>
+<td>Cap on results collected to the driver</td>
+</tr>
+<tr>
+<td><code>spark.yarn.maxAppAttempts</code></td>
+<td>RM <code>am.max-attempts</code> (typically 2)</td>
+<td>YARN application attempts (each reruns from scratch)</td>
+</tr>
+<tr>
+<td><code>spark.yarn.am.attemptFailuresValidityInterval</code></td>
+<td>unset</td>
+<td>Window after which old AM failures stop counting</td>
+</tr>
+<tr>
+<td><code>spark.deploy.recoveryMode</code></td>
+<td>NONE</td>
+<td>Standalone Master HA/recovery (<code>ZOOKEEPER</code>, <code>FILESYSTEM</code>)</td>
+</tr>
+<tr>
+<td><code>spark.eventLog.enabled</code> / <code>spark.eventLog.dir</code></td>
+<td>false / —</td>
+<td>Persist events for the History Server</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="20-symptom-to-cause-table">20. Symptom-to-Cause Table</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Check / fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stage shows extra attempts or "re-runs" after looking finished</td>
+<td><code>FetchFailed</code> recovery from lost shuffle data</td>
+<td>Why executors/nodes vanish; ESS/shuffle tracking/decommissioning; retry waits</td>
+</tr>
+<tr>
+<td>Job aborts: "Task N failed 4 times"</td>
+<td>Deterministic exception, bad record, or systemic OOM</td>
+<td>First <code>Caused by</code>; reproduce on that partition; handle bad data; fix memory</td>
+</tr>
+<tr>
+<td>Executors repeatedly lost with exit 137 / <code>OOMKilled</code></td>
+<td>Native/overhead memory over the container limit</td>
+<td><code>memoryOverhead</code>, PySpark/RocksDB memory (memory guide)</td>
+</tr>
+<tr>
+<td>Executors lost with no OOM; GC logs show multi-second pauses</td>
+<td>Heartbeat timeout from GC</td>
+<td>Heap/partition sizing, G1 tuning, timeout slack</td>
+</tr>
+<tr>
+<td>Duplicate rows after a job retry</td>
+<td><code>append</code> mode or non-idempotent external writes</td>
+<td>Idempotent writes, dynamic overwrite, MERGE, write-then-publish</td>
+</tr>
+<tr>
+<td>Less data than before after a failed overwrite</td>
+<td>Static overwrite deleted target before failed write</td>
+<td>Dynamic partition overwrite, table format, staging path</td>
+</tr>
+<tr>
+<td>Partial/stale files in output directory</td>
+<td>Committer v2, aborted job, concurrent writers</td>
+<td>Use v1/cloud committers/table format; check <code>_SUCCESS</code>; clean <code>_temporary</code></td>
+</tr>
+<tr>
+<td>Results differ between a run and its recomputation</td>
+<td>Non-deterministic logic (rand/uuid/time/ordering)</td>
+<td>Deterministic IDs; sorting; persist generated values</td>
+</tr>
+<tr>
+<td>Accumulator totals inflated</td>
+<td>Transformation-side accumulators re-applied on retries/speculation</td>
+<td>Use aggregations/counters in actions or a control table</td>
+</tr>
+<tr>
+<td>External DB shows duplicate inserts when speculation is on</td>
+<td>Side effects in tasks run twice</td>
+<td>Idempotent upserts or disable speculation</td>
+</tr>
+<tr>
+<td>Job runs forever after a spot reclamation</td>
+<td>Recompute cascade or exclusion/scale-down thrash</td>
+<td>Decommissioning, stable capacity for critical parts, durable intermediates</td>
+</tr>
+<tr>
+<td>App restarts (YARN attempt 2) and reprocesses everything</td>
+<td>Driver failure + whole-app retry</td>
+<td>Idempotent staged pipeline; fix root driver failure (OOM/maxResultSize)</td>
+</tr>
+<tr>
+<td>Silent data shrinkage</td>
+<td><code>ignoreCorruptFiles</code>/<code>DROPMALFORMED</code>/<code>PERMISSIVE</code> nulls</td>
+<td>Count and alert on skipped/quarantined data; ratio gates</td>
+</tr>
+<tr>
+<td>Stage stuck at 99% with no errors and healthy executors</td>
+<td>Hung task (dead external call, deadlock, infinite loop); no per-task timeout exists</td>
+<td>Client-side timeouts, job-level timeout in the orchestrator, long-task alerts (§15.1)</td>
+</tr>
+<tr>
+<td>Database has duplicate or partial rows after a failed/retried job</td>
+<td>JDBC/NoSQL writes commit per task with no job-level transaction</td>
+<td>Staging table + single <code>MERGE</code>/swap, idempotency keys (§10.4)</td>
+</tr>
+<tr>
+<td>Long-running app fails after hours or days with auth errors</td>
+<td>Expired Kerberos/cloud/database credentials</td>
+<td>Credential renewal/keytab, test a run longer than the shortest token lifetime</td>
+</tr>
+<tr>
+<td>Many jobs fail at planning time simultaneously</td>
+<td>Catalog/metastore outage or slowness</td>
+<td>Metastore HA and retries; alert on planning latency</td>
+</tr>
+<tr>
+<td>Streaming query resumes with duplicates in sink</td>
+<td>Non-idempotent sink at replay point</td>
+<td>Idempotent/transactional sink (see streaming guide)</td>
+</tr>
+<tr>
+<td>Everything works locally, fails on cluster (or vice versa)</td>
+<td>Local mode doesn't retry; different committers/storage semantics</td>
+<td>Test with cluster-like settings (<code>maxFailures</code>, object-store committers)</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="21-production-reliability-checklist">21. Production Reliability Checklist</h2>
+<p><strong>Resilience of the engine</strong></p>
+<ul>
+<li>Event logs, History Server, and aggregated executor/driver logs enabled and retained.</li>
+<li>External shuffle service or shuffle tracking in place when using dynamic allocation.</li>
+<li>Decommissioning configured where capacity is preemptible; driver on stable capacity.</li>
+<li>Timeouts/heartbeats consistent (<code>heartbeatInterval</code> ≪ <code>network.timeout</code>); shuffle retry waits sized to ride out brief stalls.</li>
+<li>Memory and overhead sized to avoid routine OOM/container kills (memory guide).</li>
+<li>Driver supervised or restarted by the orchestrator, with attempt limits and validity intervals.</li>
+</ul>
+<p><strong>Resilience of the data path</strong></p>
+<ul>
+<li>Output via a table format or a cloud-safe committer; no v2 file committer where correctness matters.</li>
+<li>Write-then-validate-then-publish for important outputs; consumers check <code>_SUCCESS</code>/snapshots.</li>
+<li>Dynamic partition overwrite or MERGE instead of <code>append</code>/static overwrite for rerunnable jobs.</li>
+<li>Deterministic transformations; no run-time <code>uuid()</code>/<code>now()</code> feeding keys or partitioning.</li>
+<li>External side effects idempotent and last; speculation disabled where they cannot be made idempotent.</li>
+<li>Bad-data policy chosen deliberately: quarantine + ratio gate, ANSI mode considered, silent-skip options understood.</li>
+</ul>
+<p><strong>Operational discipline</strong></p>
+<ul>
+<li>Jobs are window-scoped and restartable; run-control table tracks status.</li>
+<li>Intermediate stage outputs materialized at natural boundaries for long pipelines.</li>
+<li>Orchestrator retries with backoff and caps, only for idempotent jobs; alerts on exhaustion.</li>
+<li>Failure drills run (kill executors, restart drivers, rerun windows) and results verified identical.</li>
+<li>Dashboards/alerts on executor loss rate, task failure rate, FetchFailed counts, stage retry counts, and data-quality metrics.</li>
+<li>External calls inside tasks have client-side timeouts, and the orchestrator enforces a job-level timeout.</li>
+<li>Long-running applications have credential/token renewal configured and tested beyond the shortest token lifetime.</li>
+<li>A rollback path exists for important outputs (table-format snapshots/<code>RESTORE</code>, or the previous published version retained).</li>
+<li>Metastore/catalog and other tier-0 dependencies have HA, retries, and alerting.</li>
+</ul>
+<hr/>
+<h2 id="22-common-misconceptions">22. Common Misconceptions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Misconception</th>
+<th>Reality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Spark is fault tolerant, so my pipeline is safe to retry."</td>
+<td>Spark recovers <strong>computation</strong>. Re-running a job that appends or writes to external systems can duplicate data unless you design idempotent output.</td>
+</tr>
+<tr>
+<td>"If the driver dies, Spark recovers the job."</td>
+<td>For <strong>batch</strong>, the application restarts from scratch (or fails); only streaming resumes from a checkpoint.</td>
+</tr>
+<tr>
+<td>"The external shuffle service protects against node failure."</td>
+<td>It survives <strong>executor</strong> loss; shuffle files on a <strong>lost node</strong> disappear with it.</td>
+</tr>
+<tr>
+<td>"A stage that re-runs is hung."</td>
+<td>It is usually recovering lost shuffle output (<code>FetchFailed</code>). Fix the cause of the loss.</td>
+</tr>
+<tr>
+<td>"More task retries make the job more reliable."</td>
+<td>Retries only help transient faults; deterministic bugs fail identically each time.</td>
+</tr>
+<tr>
+<td>"Caching protects my data."</td>
+<td>Cache is best-effort and executor-local. Durable intermediates are tables/files or reliable checkpoints.</td>
+</tr>
+<tr>
+<td>"<code>localCheckpoint()</code> is a cheap <code>checkpoint()</code>."</td>
+<td>It truncates lineage but is <strong>not fault-tolerant</strong> — losing the executor loses the data.</td>
+</tr>
+<tr>
+<td>"Speculation fixes slow jobs."</td>
+<td>It helps environmental stragglers only; it can't fix skew and can duplicate external side effects.</td>
+</tr>
+<tr>
+<td>"Accumulators give exact counts."</td>
+<td>Only inside actions; in transformations they can over-count on retries/recomputation.</td>
+</tr>
+<tr>
+<td>"Overwrite is safe to retry."</td>
+<td>Static overwrite may delete the target before a failed write; use dynamic partition overwrite or a transactional table.</td>
+</tr>
+<tr>
+<td>"<code>ignoreCorruptFiles=true</code> makes pipelines robust."</td>
+<td>It makes failures <strong>silent</strong>. Pair it with counting/alerting or you will lose data unnoticed.</td>
+</tr>
+<tr>
+<td>"Local mode behaves like a cluster."</td>
+<td>Local mode doesn't retry tasks by default and doesn't exercise shuffle service, committers, or node-loss behavior.</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="23-a-concise-mental-model">23. A Concise Mental Model</h2>
+<ul>
+<li><strong>Spark guarantees recomputation, not side effects.</strong> Deterministic transformations + immutable data + lineage ⇒ lost partitions can always be rebuilt; anything outside Spark's control must be made idempotent by you.</li>
+<li><strong>Failure scope determines cost:</strong> a task failure costs one task; an executor loss costs its tasks plus its local data; a node loss costs <em>all</em> node-local data (even with ESS); a driver loss costs the whole batch job.</li>
+<li><strong>Shuffle files are both the recovery boundary and the weak point.</strong> They stop recomputation from going back to the source — until they are lost, which is when stage recomputation cascades.</li>
+<li><strong>Retries fix transient problems; they cannot fix deterministic ones.</strong> Fail fast in development, quarantine bad data in production, and make "bad data ratio" a gate.</li>
+<li><strong>Commits make retries safe.</strong> Task/job commit protocols (and, better, table-format transactions) are what turn "retry" into "exactly one result"; on object stores, use cloud-aware committers or table formats.</li>
+<li><strong>Batch reliability is pipeline design:</strong> window-scoped, idempotent, staged with durable intermediates, validated before publish, retried by an orchestrator with caps.</li>
+<li><strong>Streaming reliability is the same idea made explicit:</strong> offsets logged before work, state versioned, commits after, replay safe because sinks are idempotent.</li>
+<li><strong>Operate for diagnosis:</strong> event logs, aggregated logs, listener metrics, and the habit of classifying every failure (user code, executor loss, fetch failure, driver, commit, data) before reaching for a config.</li>
+</ul>
+<h2 id="24-exactly-once-claims-a-required-design-review">24. Exactly-Once Claims: A Required Design Review</h2>
+<p>Before claiming exactly-once output, document the failure window where the external system has committed but Spark has not recorded the batch as committed. Then answer:</p>
+<ul>
+<li>Can Spark replay the exact same input offsets/records after a failure?</li>
+<li>Is state restored from the same compatible checkpoint?</li>
+<li>Can a batch execute more than once after a retry/restart?</li>
+<li>Does the sink support a transaction spanning the write, an idempotency key/batch ID, or a commit protocol that makes retry safe?</li>
+<li>Is the commit protocol correct for the actual filesystem/object store and connector version?</li>
+<li>What happens when an external system is unavailable after partial output?</li>
+</ul>
+<p>The built-in file sink has a commit-log protocol and can provide exactly-once behavior under supported file-system/committer assumptions. Kafka sink delivery is at-least-once. <code>foreachBatch</code> is a callback, not a transaction: make its writes idempotent or use sink-native transactions. Table-format integrations must be evaluated for the exact implementation and version.</p>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="08-Structured-Streaming.html"><small>← Previous guide</small><strong>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</strong></a><a class="next" href="10-Cluster-Resource-Tuning.html"><small>Next guide →</small><strong>Spark Cluster &amp; Resource Tuning: The Complete Guide</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

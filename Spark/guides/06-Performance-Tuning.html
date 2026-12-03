@@ -1,0 +1,418 @@
+<!doctype html>
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide — Apache Spark technical guide" name="description"/>
+<title>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a aria-current="page" class="active" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="06-apache-spark-performance-tuning-a-diagnostic-data-and-code-guide">Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</h1><p>A useful tuning session follows an evidence-based loop. First identify the slow stage. Next, use its plan and metrics to decide whether the problem is scanning, shuffling, skew, memory, code, or an external service. Change one cause at a time, rerun the workload, and compare both runtime and output correctness. This makes tuning repeatable instead of guesswork.</p>
+<h2 id="1-tuning-methodology-measure-before-you-guess">1. Tuning Methodology: Measure Before You Guess</h2>
+<p>The single most common mistake in performance tuning is applying a fix before confirming what's actually slow. A repeatable approach:</p>
+<ol>
+<li><strong>Identify the slow stage(s)</strong>, not just "the job is slow" — the Spark UI's Jobs/Stages view shows exactly which stage dominates total duration.</li>
+<li><strong>Characterize the bottleneck type</strong> within that stage: is it CPU-bound (high task duration, low shuffle/spill), I/O-bound (large shuffle read/write, slow scan), memory-bound (spill, GC time), or skewed (a handful of tasks dominating duration while most finish quickly)?</li>
+<li><strong>Read the actual plan</strong> (<code>.explain("formatted")</code>) for that stage — confirm which physical operators and join/aggregation strategies are actually running, not which ones were assumed from the code.</li>
+<li><strong>Apply the fix that matches the bottleneck type</strong> — this is where the rest of this guide and the other deep-dive material comes in.</li>
+<li><strong>Re-measure.</strong> The live Spark UI covers a running application; the <strong>Spark History Server</strong> serves the same UI for completed applications from their persisted event logs (<code>spark.eventLog.enabled=true</code>), which is what makes before/after comparison across separate job runs actually practical rather than relying on memory of how a previous run looked. A fix that doesn't show up in before/after stage duration either didn't address the real bottleneck or revealed a second one underneath the first.</li>
+</ol>
+<p>This loop matters because the same symptom ("job is slow") has structurally different causes — and a fix aimed at the wrong one (e.g., throwing more executors at a problem that's actually single-task skew) wastes effort and cluster spend without improving anything.</p>
+<h2 id="2-reading-explain-plans-as-a-tuning-tool">2. Reading Explain Plans as a Tuning Tool</h2>
+<p>Covered in full mechanical depth in the Catalyst-internals material; here's the condensed, tuning-focused version of what to look for:</p>
+<ul>
+<li><code>.explain()</code> — physical plan only; fastest way to confirm which join/aggregation strategy actually ran.</li>
+<li><code>.explain("formatted")</code> — numbered, readable breakdown of the physical plan tree, including <code>Exchange</code> (shuffle) nodes, which is often the fastest way to spot an unexpected or unnecessary shuffle.</li>
+<li><code>.explain("extended")</code> — shows parsed, analyzed, optimized logical, and physical plans together; useful when a query isn't behaving as expected and the question is <em>where</em> in the pipeline the surprising behavior was introduced.</li>
+<li><strong>What to scan for specifically, in order of tuning relevance:</strong> unexpected <code>Exchange</code> nodes (shuffles that shouldn't be there), <code>SortMergeJoin</code> where a <code>BroadcastHashJoin</code> was expected (check actual table sizes against <code>autoBroadcastJoinThreshold</code>), <code>CartesianProduct</code>/<code>BroadcastNestedLoopJoin</code> appearing unintentionally, and — for AQE-enabled queries — comparing the plan shown by <code>.explain()</code> before execution against the <em>actual</em> executed plan visible in the Spark UI's SQL tab afterward, since AQE can change the plan at runtime.</li>
+</ul>
+<h3 id="worked-example-reading-a-grouped-aggregation-plan">Worked example: read a grouped-aggregation plan</h3><p>Suppose a query filters recent orders and totals sales by customer. The following is a simplified plan shape to teach the flow; exact operator names and placement depend on the source, statistics, Spark version, and AQE.</p><pre data-language="text"><code>HashAggregate (final: customer_id, sum(amount))
++- Exchange hashpartitioning(customer_id, ...)
+   +- HashAggregate (partial: customer_id, partial_sum(amount))
+      +- Filter (order_date &gt;= ...)
+         +- Scan parquet (orders)</code></pre><div class="table-wrap"><table class=""><thead><tr><th>Read from the bottom upward</th><th>What is happening</th><th>What to ask</th></tr></thead><tbody>
+<tr><td>Scan parquet</td><td>Reads the source columns needed by the query.</td><td>Are column pruning and partition/file filters applied?</td></tr>
+<tr><td>Filter</td><td>Removes rows outside the required date range.</td><td>Can the source push this filter down, or is Spark filtering after reading too much data?</td></tr>
+<tr><td>Partial HashAggregate</td><td>Combines rows locally before the shuffle.</td><td>Does this reduce the number of rows sent over the network?</td></tr>
+<tr><td>Exchange</td><td>Moves partial results so rows for the same customer reach the same downstream partition.</td><td>How many bytes are shuffled? Are partitions balanced?</td></tr>
+<tr><td>Final HashAggregate</td><td>Combines partial results into the final total for each customer.</td><td>Are a few keys creating much larger tasks?</td></tr>
+</tbody></table></div><p class="key-point"><strong>How to use this during tuning:</strong> start at the source and move upward. Check whether Spark reads too much, moves too much, or concentrates too much work in a few partitions. Do not treat every <code>Exchange</code> as waste: this aggregation needs a redistribution so each customer can have one final result.</p><h2 id="3-bottleneck-triage-cpu-io-memory-skew-and-scheduling">3. Bottleneck Triage: CPU, I/O, Memory, Skew, and Scheduling</h2>
+<p>A useful tuning diagnosis starts by separating <em>what the cluster is waiting for</em> from <em>what the application is doing</em>. A single job can move between bottleneck classes across stages, so diagnose the slow stage rather than assigning one label to the entire application. Use the Spark UI's stage/task metrics together with executor and host metrics; no single metric is conclusive in isolation.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Likely bottleneck</th>
+<th>Evidence to look for</th>
+<th>First questions to ask</th>
+<th>Typical next action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>CPU-bound</strong></td>
+<td>High executor CPU utilization; substantial task CPU time; little time attributable to I/O wait, GC, or spill</td>
+<td>Are expensive expressions, Python UDFs, regex parsing, decompression, or repeated calculations dominating? Is the plan using efficient built-in SQL expressions?</td>
+<td>Replace Python row UDFs with built-ins where possible; reduce unnecessary columns/rows early; check code generation and data types; add parallelism only if there is available CPU work to spread.</td>
+</tr>
+<tr>
+<td><strong>Input/output-bound</strong></td>
+<td>Long scan or write stages; high bytes read/written; low CPU utilization relative to wall time; remote storage or database latency</td>
+<td>Is the source slow, are files too small or unsplittable, is there excessive listing/metadata work, or is the sink throttling?</td>
+<td>Verify pushdown and column pruning; choose a suitable columnar format/codec; compact small files; size JDBC reads carefully; inspect object-store and sink metrics.</td>
+</tr>
+<tr>
+<td><strong>Memory / spill-bound</strong></td>
+<td>High memory/disk spill, long GC pauses, executor loss/OOM, or growing cached/state data</td>
+<td>Is the working set too large for each task/executor? Is a cache unnecessary? Are joins/aggregations creating large hash or sort structures?</td>
+<td>Remove unnecessary cache; reduce per-task data; fix skew; right-size executor/task concurrency; inspect Python worker and memory-overhead usage; increase memory only after understanding the dominant consumer.</td>
+</tr>
+<tr>
+<td><strong>Skew-bound</strong></td>
+<td>A small number of tasks take much longer or process far more records/bytes than the median; stage completion waits on stragglers</td>
+<td>Are key frequencies uneven, are NULL/default keys concentrated, or are a few files much larger than others?</td>
+<td>Inspect key/file distributions; consider AQE skew handling, a broadcast join, selective salting, pre-aggregation, or a different partitioning key. Do not salt blindly.</td>
+</tr>
+<tr>
+<td><strong>Scheduler / parallelism-bound</strong></td>
+<td>Many tiny tasks, large scheduler delay, few tasks relative to available cores, or long idle gaps between stages</td>
+<td>Are there too few partitions, too many tiny files/tasks, driver-side planning/listing costs, or dependencies that serialize stages?</td>
+<td>Set an appropriate input/shuffle partition layout; compact files; remove unnecessary actions/stages; inspect driver planning and cluster allocation delays.</td>
+</tr>
+<tr>
+<td><strong>External-system-bound</strong></td>
+<td>Spark tasks are active but progress is limited by database, API, message broker, or sink limits; retries/timeouts/throttling appear</td>
+<td>Is Spark overwhelming a downstream system, or is the connector limiting throughput?</td>
+<td>Bound JDBC/API concurrency; use back-pressure/rate limits; batch writes; coordinate partition count with source/sink capacity; make retries and writes idempotent.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="a-practical-triage-sequence">A practical triage sequence</h3>
+<ol>
+<li><strong>Find the slowest stage.</strong> Compare stage duration, task-duration distribution, input/output records and bytes, shuffle read/write, spill, and scheduler delay.</li>
+<li><strong>Compare median, p95, and maximum task behavior.</strong> A large max-to-median gap points toward skew or stragglers; uniformly slow tasks point more toward a systemic resource, I/O, or code issue.</li>
+<li><strong>Check the plan and runtime evidence together.</strong> A planned broadcast join is not proof that the build side is small enough at runtime; an <code>Exchange</code> is not automatically bad; and AQE may change the executed plan.</li>
+<li><strong>Check the surrounding system.</strong> Correlate Spark metrics with object storage, HDFS, JDBC database, Kafka, Kubernetes/YARN, and network metrics. Spark can only process as fast as its slowest dependency allows.</li>
+<li><strong>Change one material variable and compare like-for-like runs.</strong> Hold input size, data distribution, cluster shape, and output semantics constant where possible. Record both runtime and cost, and verify the output is still correct.</li>
+</ol>
+<p><strong>Avoid diagnosis by symptom alone:</strong> executor OOM does not automatically mean “increase executor memory”; a long stage does not automatically mean “increase shuffle partitions”; and a high shuffle byte count is not necessarily waste if the algorithm genuinely requires data redistribution. Use <a href="05-Memory-Management.html">Memory Management</a>, <a href="03-Partitioning-Shuffling.html">Partitioning and Shuffling</a>, <a href="04-Joins.html">Joins</a>, and <a href="11-Debugging-Monitoring.html">Debugging and Monitoring</a> for the corresponding deep dives.</p>
+<h2 id="4-file-formats-and-columnar-storage-the-foundation-underneath-everything">4. File Formats and Columnar Storage — The Foundation Underneath Everything</h2>
+<p>File format choice affects nearly every other tuning lever: how much data is read, whether it can be split for parallelism, and how much of Catalyst's pushdown machinery can actually engage.</p>
+<p><strong>Format comparison:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Type</th>
+<th>Splittable</th>
+<th>Schema</th>
+<th>Best Fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Parquet</strong></td>
+<td>Columnar</td>
+<td>Yes (row-group based, regardless of codec)</td>
+<td>Embedded, strongly typed</td>
+<td>Default choice for most analytical workloads — strong compression, column pruning, predicate pushdown.</td>
+</tr>
+<tr>
+<td><strong>ORC</strong></td>
+<td>Columnar</td>
+<td>Yes (stripe based)</td>
+<td>Embedded</td>
+<td>Similar strengths to Parquet; historically favored in Hive-heavy ecosystems; has its own indexing/Bloom-filter features.</td>
+</tr>
+<tr>
+<td><strong>Avro</strong></td>
+<td>Row-based, binary</td>
+<td>Yes (sync-marker based)</td>
+<td>Embedded, schema evolution friendly</td>
+<td>Favored for write-heavy, schema-evolving pipelines (e.g., event streaming ingestion) over read-heavy analytics.</td>
+</tr>
+<tr>
+<td><strong>CSV / JSON</strong></td>
+<td>Row-based, text</td>
+<td>Only if uncompressed or using a splittable codec</td>
+<td>None (CSV) / self-describing but repetitive (JSON)</td>
+<td>Interchange/ingestion formats — fine as a landing zone, poor as a long-term analytical storage format.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Why columnar formats win for analytics specifically:</strong></p>
+<ul>
+<li><strong>Column pruning</strong> means a query touching 3 of 50 columns reads only those 3 columns' bytes off disk — a row-based format must read every column of every row regardless of what's actually selected.</li>
+<li><strong>Better compression ratios</strong>, because values within a single column tend to be far more similar to each other than values across a mixed row (e.g., a column of repeated category strings compresses much better grouped together than interleaved with unrelated numeric fields).</li>
+<li><strong>Predicate pushdown via stored statistics</strong>: Parquet and ORC both store <strong>per-row-group (Parquet) / per-stripe (ORC) min/max statistics</strong>, letting a reader skip an entire block without decompressing it at all if the filter condition can't possibly match anything in that block's recorded range — this is a far cheaper skip than reading and then discarding rows.</li>
+<li><strong>Dictionary encoding</strong>: low-cardinality columns (status flags, categories) are frequently stored as a small dictionary plus integer references, shrinking both storage size and the amount of data moved through later stages of a plan.</li>
+<li><strong>Bloom filters</strong> (available in both Parquet and ORC, opt-in at write time) provide a stronger skip-ability guarantee than min/max stats alone for high-cardinality equality lookups — useful for point-lookup-style filters on columns where min/max ranges wouldn't narrow things down much.</li>
+</ul>
+<h2 id="5-compression-ratio-speed-and-splittability-are-three-separate-axes">5. Compression: Ratio, Speed, and Splittability Are Three Separate Axes</h2>
+<p>Splittability (covered in depth in the partitioning material) is only one dimension of a compression choice — the other two, compression ratio and CPU cost, matter just as much for overall job performance:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Codec</th>
+<th>Compression Ratio</th>
+<th>CPU Cost</th>
+<th>Splittable (plain text)</th>
+<th>Typical Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>gzip</strong></td>
+<td>High</td>
+<td>Moderate-high (slower)</td>
+<td>No</td>
+<td>Good for archival/cold data where storage cost dominates and read parallelism isn't critical.</td>
+</tr>
+<tr>
+<td><strong>Snappy</strong></td>
+<td>Moderate</td>
+<td>Very low (fast)</td>
+<td>No (plain text)</td>
+<td>Common default <em>inside</em> Parquet/ORC, where splittability is handled by the container format itself — favors speed over ratio.</td>
+</tr>
+<tr>
+<td><strong>Zstd</strong></td>
+<td>High (tunable)</td>
+<td>Low-moderate, tunable via compression level</td>
+<td>No (plain text)</td>
+<td>Increasingly favored as a strong ratio/speed balance inside Parquet/ORC; level is adjustable to trade one for the other.</td>
+</tr>
+<tr>
+<td><strong>LZ4</strong></td>
+<td>Lower</td>
+<td>Extremely low</td>
+<td>No</td>
+<td>Favored when CPU is the scarce resource and storage/network bandwidth is cheap.</td>
+</tr>
+<tr>
+<td><strong>bzip2</strong></td>
+<td>High</td>
+<td>High (slow)</td>
+<td>Yes</td>
+<td>One of the few splittable options for plain text; the CPU cost is a real trade-off against that splittability benefit.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The practical takeaway:</strong> inside a columnar container format (Parquet/ORC), splittability is already solved by the format itself, so the compression codec choice there is purely a ratio-vs-CPU decision — Snappy (fast, moderate ratio) and Zstd (strong, tunable ratio, still reasonably fast) are the two most common modern defaults, chosen based on whether storage/network cost or CPU cost is the more constrained resource for a given pipeline.</p>
+<h2 id="6-predicate-pushdown-and-column-pruning-by-source-type">6. Predicate Pushdown and Column Pruning, By Source Type</h2>
+<p>These were introduced conceptually in the Catalyst material; here's how pushdown capability actually varies by source, which directly affects how much performance benefit a given filter/projection delivers:</p>
+<ul>
+<li><strong>Parquet/ORC</strong>: full support for predicate pushdown (via row-group/stripe statistics) and column pruning — the strongest pushdown story of any common format.</li>
+<li><strong>JDBC sources</strong>: pushdown is translated into the actual SQL dialect sent to the remote database, and its completeness depends on the specific JDBC connector/dialect implementation — not every expression Spark can represent translates cleanly into pushed-down SQL, and an unsupported expression silently falls back to being evaluated in Spark after a less-filtered fetch, which can be a hidden performance cliff if assumed to be pushed down when it isn't.</li>
+<li><strong>CSV/JSON</strong>: no meaningful pushdown benefit beyond basic file-level skipping, since there's no embedded per-block statistics to skip against — the entire file's rows must generally be read and parsed before filtering can apply.</li>
+<li><strong>Confirming it actually happened</strong>: the scan node in <code>.explain()</code> shows <code>PushedFilters</code> (what was pushed) versus the filters that remained as a separate <code>Filter</code> node above the scan (what wasn't) — this is the authoritative way to check pushdown occurred, rather than assuming it did because the source format supports it in principle.</li>
+<li><strong>Worth distinguishing from row-group/stripe-level statistics pushdown</strong>: if a table is physically laid out in partitioned directories on disk (<code>year=2026/month=10/...</code>, covered in depth in the partitioning material), a filter on that partition column skips entire <strong>directories</strong> before any file is even opened — a cheaper and coarser-grained skip than statistics-based pushdown within a file. The two compose together (directory-level partition pruning first, then row-group-level statistics pushdown within whatever files remain), and confirming <em>both</em> engaged — <code>PartitionFilters</code> for the directory-level skip, <code>PushedFilters</code> for the in-file skip — is worth doing separately, since a query can get one without the other.</li>
+</ul>
+<h2 id="7-caching-strategy-a-practical-decision-framework">7. Caching Strategy: A Practical Decision Framework</h2>
+<p>The full mechanics (storage levels, the Unified Memory Manager's eviction behavior) live in the memory-management material — here's the practical decision process for <em>when</em> to reach for caching as a performance lever:</p>
+<ol>
+<li><strong>Is this DataFrame/RDD used in more than one downstream action or branch?</strong> If not, caching adds memory pressure for zero reuse benefit — skip it.</li>
+<li><strong>Is the computation producing it expensive relative to how many times it's reused?</strong> A cheap scan feeding two branches may not be worth caching; an expensive multi-stage join or aggregation feeding two branches usually is.</li>
+<li><strong>Does it comfortably fit the available memory budget</strong>, accounting for what else the same job needs concurrently (a large shuffle/join running alongside heavy caching can trigger the execution-evicts-storage behavior, silently discarding cached data mid-job)?</li>
+<li><strong>If yes to all three</strong>, cache it — and choose the storage level based on whether the data fits fully in memory, needs a disk fallback, or benefits from a serialized representation. Remember that PySpark DataFrame and RDD defaults differ, and PySpark does not expose the JVM RDD <code>_SER</code> constants as named levels.</li>
+<li><strong>Always pair a deliberate <code>persist()</code>/<code>cache()</code> call with an explicit <code>unpersist()</code></strong> once that data is no longer needed — especially in long-running applications, where un-released cached blocks accumulate and degrade performance for everything that runs afterward in the same session.</li>
+</ol>
+<h2 id="8-joins-and-shuffles-as-performance-levers-summary">8. Joins and Shuffles as Performance Levers (Summary)</h2>
+<p>Covered in full in the dedicated joins and partitioning material — the performance-relevant summary:</p>
+<ul>
+<li>Confirm broadcast joins are actually engaging where expected (<code>.explain()</code>), and that <code>spark.sql.broadcastTimeout</code> isn't silently failing a broadcast that's just slow to build rather than too large.</li>
+<li>Minimize shuffles where possible — filter and project before a join or aggregation, not after, so less data ever has to move.</li>
+<li>Let AQE handle partition coalescing and skew-splitting by default, but confirm via the plan that it actually engaged for a given query rather than assuming it did.</li>
+<li>Bucket tables that are joined repeatedly across many jobs, to eliminate the shuffle cost entirely rather than just reducing it per-run.</li>
+<li><strong>Broadcast variables aren't only for joins</strong>: a small lookup table or map needed inside a UDF or a <code>map</code>/<code>mapPartitions</code> closure can be wrapped in <code>sc.broadcast(...)</code> and shipped once per executor, rather than being captured in the task closure and re-serialized with every single task — a distinct, often-overlooked use of the same broadcast mechanism that powers broadcast joins, worth reaching for any time a sizable piece of reference data is being referenced from inside row/partition-level code.</li>
+</ul>
+<h2 id="9-serialization">9. Serialization</h2>
+<ul>
+<li><strong>Kryo</strong> (<code>spark.serializer=org.apache.spark.serializer.KryoSerializer</code>) over the default Java serializer meaningfully shrinks both cached data (under <code>_SER</code> storage levels) and shuffle data, directly reducing I/O and memory pressure for shuffle-heavy or cache-heavy jobs — covered in full in the memory-management material, included here because it's one of the cheapest, lowest-risk performance changes available for a workload that hasn't already adopted it.</li>
+</ul>
+<h2 id="10-code-level-anti-patterns-that-undermine-everything-else">10. Code-Level Anti-Patterns That Undermine Everything Else</h2>
+<p>These are habits that quietly defeat tuning effort elsewhere in the stack, because they bypass the optimizations the rest of this guide relies on.</p>
+<p><strong>Python/Scala UDFs where a built-in function would do</strong></p>
+<ul>
+<li>Catalyst cannot optimize through a UDF — no pushdown, no constant folding, no codegen into the UDF's internals (full mechanical explanation in the Catalyst material). Every UDF used where <code>pyspark.sql.functions</code> already has an equivalent is pure, avoidable cost.</li>
+</ul>
+<p><strong><code>collect()</code> / <code>toPandas()</code> / <code>count()</code> used as debugging habits inside a larger pipeline</strong></p>
+<ul>
+<li>Each is an <strong>action</strong>, forcing full evaluation of everything upstream at that point — sprinkling <code>.count()</code> calls through a pipeline "just to check" materializes the entire plan up to that point every single time, often multiple times redundantly across a script.</li>
+</ul>
+<p><strong>Chained <code>.withColumn()</code> calls in very large numbers</strong></p>
+<ul>
+<li>Each <code>.withColumn()</code> adds a <code>Project</code> node to the logical plan; a very long chain (hundreds of calls, sometimes seen in generated or templated code) can make analysis/optimization itself slow and, in extreme cases, contribute to the codegen method-size limit discussed in the Catalyst material. Prefer a single <code>.select()</code> with all the needed expressions where practical.</li>
+</ul>
+<p><strong>Driver-side loops that submit many small Spark jobs</strong></p>
+<ul>
+<li>A Python/Scala <code>for</code> loop that calls an action once per iteration (e.g., once per date, once per file) creates many small, separately-scheduled jobs with their own overhead, rather than expressing the same logic as a single job operating over the whole dataset at once (e.g., via a <code>groupBy</code>/window function instead of a per-key loop) — this is a common anti-pattern carried over from single-machine programming habits that doesn't translate well to a distributed engine's per-job overhead.</li>
+</ul>
+<p><strong>Initializing expensive resources per-row instead of per-partition</strong></p>
+<ul>
+<li>Opening a database connection, compiling a regex, or loading a model/lookup table <strong>inside a <code>map()</code>/row-level UDF</strong> means paying that setup cost once per row — potentially millions of times. <code>mapPartitions()</code> (or, for UDFs, lazily initializing the resource once per worker process and reusing it across rows in that partition) pays the setup cost once per partition instead, which is frequently a larger win than any shuffle or join tuning applied to the same job. This is one of the single most common, highest-leverage code-level fixes available, precisely because it's easy to write the per-row version without noticing the cost until the job is already slow at scale.</li>
+</ul>
+<p><strong>Recomputing the same expensive DataFrame repeatedly without caching</strong></p>
+<ul>
+<li>The direct inverse of §7's framework — if a DataFrame is genuinely reused and expensive, <em>not</em> caching it means paying its full cost again on every single downstream action, which is easy to miss when the reuse is spread across a long script rather than visible in one place.</li>
+</ul>
+<p><strong>Ignoring <code>null</code> handling in filters and joins</strong></p>
+<ul>
+<li>As covered in the joins material, <code>NULL = NULL</code> is not true in standard SQL semantics — a filter or join that silently drops or fails to match null-containing rows isn't a performance bug per se, but a very common source of a "the data looks wrong, let me add more processing to fix it" spiral that compounds unnecessary computation on top of what was actually a logic issue.</li>
+</ul>
+<h2 id="11-table-format-maintenance-ecosystem-boundary-delta-lake-iceberg-hudi">11. Table-Format Maintenance (Ecosystem Boundary: Delta Lake / Iceberg / Hudi)</h2>
+<p>This section is intentionally outside core Spark engine scope. For workloads using a transactional table format rather than plain Parquet directories, format-specific maintenance operations can affect query performance. The command names, semantics, and automation differ by provider and version; do not assume a command shown for one format is available in Spark SQL or another format:</p>
+<ul>
+<li><strong>Compaction</strong> (<code>OPTIMIZE</code> in Delta Lake, similar operations in Iceberg/Hudi): merges many small files — accumulated from incremental writes/streaming ingestion over time — into fewer, larger ones, directly addressing the small-file problem from the partitioning material, but at the <em>storage layer</em> after the fact rather than by careful partition tuning at write time.</li>
+<li><strong>Z-Ordering / data clustering</strong> (<code>OPTIMIZE ... ZORDER BY</code>, or equivalent clustering strategies in Iceberg): co-locates rows with similar values across <em>multiple</em> columns within the same files, improving data-skipping effectiveness for queries that filter on those columns — a multi-dimensional extension of the single-column min/max skipping that plain Parquet row-group statistics already provide (§4).</li>
+<li><strong><code>VACUUM</code></strong>: removes old, no-longer-referenced data files (left behind by time-travel/versioning features of these formats) — primarily a storage-cost concern, but an accumulation of stale files can also slow down metadata operations and listing in some circumstances.</li>
+<li><strong>Table statistics / metadata refresh</strong>: these formats maintain their own metadata layer (manifests, transaction logs) separate from the Hive Metastore-style statistics Catalyst's CBO uses — keeping this metadata compact and current (via the format's own maintenance commands) is a distinct, format-specific analog to the <code>ANALYZE TABLE</code> guidance covered in the joins and Catalyst material.</li>
+<li>Maintenance scheduling and defaults vary by format, catalog, and managed service. Treat the table format's official documentation as authoritative. Spark does not provide a universal <code>OPTIMIZE</code>, <code>ZORDER</code>, or <code>VACUUM</code> command for arbitrary Parquet data.</li>
+</ul>
+<h2 id="12-checkpointing-for-long-lineage-chains">12. Checkpointing for Long Lineage Chains</h2>
+<p>Distinct from caching (which keeps data for reuse within a job's lifetime) — <strong>checkpointing</strong> (<code>sparkContext.setCheckpointDir(...)</code>, <code>df.checkpoint()</code>) writes a DataFrame/RDD's data to reliable storage and <strong>truncates its lineage</strong>, which matters specifically for:</p>
+<ul>
+<li><strong>Very long iterative pipelines</strong> (common in graph algorithms or iterative ML workloads) where lineage grows with every iteration — without truncation, a failure late in a long chain can trigger an extremely expensive recomputation cascading all the way back to the original source, and the lineage graph itself can become large enough to slow down the driver's own planning overhead.</li>
+<li>Checkpointing trades the cost of an extra write (and later, re-read) for bounded recovery cost and a simpler lineage graph going forward — a reasonable trade specifically when lineage depth, not just data size, has become the concern.</li>
+<li><strong>Reliable checkpointing</strong> (<code>df.checkpoint()</code>, writing to the configured checkpoint directory on durable storage like HDFS/S3) survives executor loss, at the cost of a real write to durable storage. <strong>Local checkpointing</strong> (<code>df.localCheckpoint()</code>) writes to executor local storage instead — much faster, since it avoids the durable-storage round trip, but <strong>not fault-tolerant</strong>: losing the executor holding that local checkpoint loses the data, forcing a fall-back to full lineage recomputation anyway. Local checkpointing is the right choice when the goal is purely truncating a long lineage graph for planning/performance reasons within a single run, not when actual fault tolerance across executor loss is required.</li>
+</ul>
+<h2 id="13-consolidated-configuration-cheat-sheet-highest-impact-items-across-areas">13. Consolidated Configuration Cheat Sheet (Highest-Impact Items Across Areas)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Area</th>
+<th>Why It's High-Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.sql.adaptive.enabled</code></td>
+<td>Shuffling/Joins</td>
+<td>Turns on AQE's runtime broadcast conversion, coalescing, and skew splitting.</td>
+</tr>
+<tr>
+<td><code>spark.sql.shuffle.partitions</code></td>
+<td>Partitioning</td>
+<td>Default 200 is frequently wrong for actual data volume; AQE helps but doesn't replace understanding it.</td>
+</tr>
+<tr>
+<td><code>spark.sql.autoBroadcastJoinThreshold</code></td>
+<td>Joins</td>
+<td>Governs whether the cheapest join strategy actually engages.</td>
+</tr>
+<tr>
+<td><code>spark.serializer</code></td>
+<td>Memory/Shuffle</td>
+<td>Kryo vs Java serialization — benchmark for RDD/custom-object workloads; not a universal DataFrame/SQL optimization.</td>
+</tr>
+<tr>
+<td><code>spark.sql.files.maxPartitionBytes</code></td>
+<td>Partitioning/Reads</td>
+<td>Controls read-side parallelism for splittable sources.</td>
+</tr>
+<tr>
+<td><code>spark.executor.cores</code> / <code>spark.executor.memory</code></td>
+<td>Cluster/Resource</td>
+<td>The core executor-sizing trade-off underlying everything else.</td>
+</tr>
+<tr>
+<td><code>spark.dynamicAllocation.enabled</code> + <code>spark.shuffle.service.enabled</code></td>
+<td>Cluster/Resource</td>
+<td>Elastic scaling, safe only with shuffle durability in place.</td>
+</tr>
+<tr>
+<td><code>spark.sql.parquet.enableVectorizedReader</code></td>
+<td>File I/O</td>
+<td>Batch-oriented scan performance for Parquet (on by default).</td>
+</tr>
+<tr>
+<td><code>spark.sql.cbo.enabled</code></td>
+<td>Catalyst</td>
+<td>Enables statistics-driven join reordering — needs <code>ANALYZE TABLE</code> to be useful.</td>
+</tr>
+<tr>
+<td><code>spark.speculation</code></td>
+<td>Cluster/Resource</td>
+<td>Mitigates infrastructure stragglers — not a skew fix.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-symptom-to-area-map">14. Symptom-to-Area Map</h2>
+<p>A practical index pointing toward which specific lever/guide to dig into for a given observed symptom:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely Area</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A few tasks in a stage run far longer than the rest</td>
+<td>Data skew — partitioning/joins material</td>
+</tr>
+<tr>
+<td>Job OOMs partway through a shuffle-heavy stage</td>
+<td>Memory management — spill, executor sizing</td>
+</tr>
+<tr>
+<td>Scan reads far more data than the filter should require</td>
+<td>File format/pushdown — confirm <code>PushedFilters</code> actually engaged</td>
+</tr>
+<tr>
+<td>Plan shows <code>SortMergeJoin</code> where broadcast was expected</td>
+<td>Joins — check actual size vs. <code>autoBroadcastJoinThreshold</code>, check <code>.explain()</code></td>
+</tr>
+<tr>
+<td>Many tiny output files after a write</td>
+<td>Partitioning — coalesce before write, or lakehouse compaction if already written</td>
+</tr>
+<tr>
+<td>Job throughput plateaus as more executors are added</td>
+<td>Cluster/resource sizing — fat/thin executor trade-off, or parallelism not scaling with resources</td>
+</tr>
+<tr>
+<td>A lakehouse table query is slower than it used to be with no logic change</td>
+<td>Table maintenance — compaction/Z-ordering/stale statistics</td>
+</tr>
+<tr>
+<td>A UDF-heavy job is slow despite "enough" resources</td>
+<td>Code-level — Catalyst can't optimize through the UDF; check for a built-in equivalent</td>
+</tr>
+<tr>
+<td>A long iterative job gets slower each iteration and eventually fails</td>
+<td>Lineage growth — checkpointing</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="15-a-concise-mental-model">15. A Concise Mental Model</h2>
+<ul>
+<li><strong>Performance tuning is diagnosis first, fix second</strong> — the same symptom can come from CPU, I/O, memory, or skew, and each needs a different response.</li>
+<li><strong>File format and compression choices set a ceiling</strong> on how much the rest of the stack can help — no amount of join or shuffle tuning compensates for a non-pushdown-capable format or an unsplittable source.</li>
+<li><strong>Catalyst, AQE, and the physical engine can only optimize what they can see</strong> — UDFs, debugging-habit actions, and driver-side loops all opt code out of that visibility, which is why code-level discipline matters as much as configuration.</li>
+<li><strong>Caching is a deliberate trade, not a default</strong> — reuse frequency and cost must justify the memory pressure, and <code>unpersist()</code> discipline matters as much as the initial decision to cache.</li>
+<li><strong>Lakehouse formats add a maintenance layer Spark itself doesn't manage automatically</strong> — performance can degrade over time purely from neglected compaction/clustering, with no change in query logic at all.</li>
+<li><strong>Every fix should be validated by re-measuring the specific stage it targeted</strong> — tuning without re-measurement is just a sequence of guesses.</li>
+</ul>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="05-Memory-Management.html"><small>← Previous guide</small><strong>Apache Spark Memory Management: JVM, Python, Native Memory, and State</strong></a><a class="next" href="07-Spark-SQL-Catalyst-Internals.html"><small>Next guide →</small><strong>Spark SQL and Catalyst Internals: From Logical Plans to Execution</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

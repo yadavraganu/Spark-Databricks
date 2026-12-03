@@ -1,0 +1,548 @@
+<!doctype html>
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Apache Spark Memory Management: JVM, Python, Native Memory, and State — Apache Spark technical guide" name="description"/>
+<title>Apache Spark Memory Management: JVM, Python, Native Memory, and State | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a aria-current="page" class="active" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="05-apache-spark-memory-management-jvm-python-native-memory-and-state">Apache Spark Memory Management: JVM, Python, Native Memory, and State</h1><blockquote>
+<p><strong>Related guides:</strong> <a href="01-Core-Architecture.html">architecture</a>, <a href="03-Partitioning-Shuffling.html">partitioning and shuffle</a>, <a href="10-Cluster-Resource-Tuning.html">cluster sizing</a>, <a href="08-Structured-Streaming.html">streaming state</a>, <a href="11-Debugging-Monitoring.html">debugging</a>.</p>
+</blockquote>
+<h2 id="1-why-memory-management-is-central-to-spark">1. Why Memory Management Is Central to Spark</h2>
+<p>A Spark application does not have one shared memory pool. The driver, executor JVMs, Python workers, and native libraries use different parts of process and container memory. Inside the JVM, execution and storage share part of the heap. Other important memory use sits outside that heap. This chapter maps those areas so you can connect a failure to the process that caused it.</p>
+<p>Two facts drive almost everything below:</p>
+<ul>
+<li>Spark manages memory <strong>per executor process</strong>, and each executor is a JVM — so JVM memory behavior (heap, GC, native memory) matters even if you never write a line of Java/Scala.</li>
+<li>Spark's memory is <strong>shared</strong> across very different consumers (caching, shuffle, your own code, and — in PySpark — an entirely separate Python process) that all compete for the same finite box.</li>
+</ul>
+<h2 id="2-the-full-memory-budget-of-an-executor">2. The Full Memory Budget of an Executor</h2>
+<p>This is the total memory a cluster manager (YARN container / Kubernetes pod / Standalone worker) actually reserves for one executor — it is larger than just <code>spark.executor.memory</code>, which is the single most common misunderstanding in memory tuning.</p>
+<pre><code>TOTAL EXECUTOR MEMORY (requested from YARN/K8s)
+==================================================
+   =  spark.executor.memory                 (ON-HEAP, JVM heap)
+   +  spark.memory.offHeap.size             (OFF-HEAP, only if offHeap.enabled=true)
+   +  spark.executor.memoryOverhead         (JVM internals, native overhead, NIO buffers)
+   +  spark.executor.pyspark.memory         (PySpark workers — only if explicitly set;
+                                              otherwise drawn from memoryOverhead)
+
+┌────────────────────────────────────────────────────────────────────┐
+│ ON-HEAP  (spark.executor.memory) — JVM heap, GC-managed             │
+│                                                                      │
+│  ├─ Reserved Memory (~300MB fixed) — Spark's own internal bookkeeping │
+│  │                                                                  │
+│  └─ Usable Memory = (heap − reserved) × spark.memory.fraction      │
+│       (default 0.6)                                                │
+│        │                                                            │
+│        ├─ ON-HEAP EXECUTION  — shuffle, sort, join, aggregation    │
+│        ├─ ON-HEAP STORAGE    — cached data, broadcast variables     │
+│        │   (dynamically share the pool; split ratio governed by    │
+│        │    spark.memory.storageFraction, default 0.5; execution   │
+│        │    can evict storage, never the reverse)                  │
+│        │                                                            │
+│        └─ USER MEMORY (remaining 0.4 of usable, default)           │
+│             — your own objects, UDF state, non-Spark structures.   │
+│             NOT tracked by the Unified Memory Manager.             │
+└────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────┐
+│ OFF-HEAP  (spark.memory.offHeap.size) — additive, opt-in             │
+│  Native/direct memory, NOT GC-managed. Runs its OWN parallel        │
+│  Execution/Storage split (same storageFraction logic as on-heap;    │
+│  no "reserved" or "user" concept off-heap — purely Exec + Storage). │
+└────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────┐
+│ OVERHEAD (spark.executor.memoryOverhead)                             │
+│  Common Spark 4.x default = max(minMemoryOverhead,                │
+│    memoryOverheadFactor × executor.memory); factor defaults       │
+│    to 0.10, or 0.40 for non-JVM Kubernetes jobs.                   │
+│  Covers: JVM thread stacks, metaspace/class metadata, shared native │
+│  libraries, NIO direct buffers for shuffle transfer, and (if not    │
+│  separately configured) PySpark worker process memory.             │
+│  Exhausting THIS — not the JVM heap — is what gets the whole        │
+│  container killed by YARN/K8s with "exceeded memory limits."       │
+└────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────┐
+│ PYSPARK MEMORY (spark.executor.pyspark.memory) — optional, additive │
+│  Dedicated allowance for Python worker subprocesses. If unset,      │
+│  Python worker memory is paid for out of Overhead above instead.    │
+└────────────────────────────────────────────────────────────────────┘
+</code></pre>
+<p><strong>One-sentence summary:</strong> total executor footprint = on-heap + off-heap (if enabled) + overhead + PySpark memory (if separately set) — and both on-heap and off-heap are each internally split into Execution vs Storage by the Unified Memory Manager, while overhead and PySpark memory sit outside that model entirely as flat allowances.</p>
+<p>The <strong>driver</strong> has a smaller, analogous structure: <code>spark.driver.memory</code> (its own on-heap Execution/Storage/User split, used mainly for broadcast preparation and result aggregation) + <code>spark.driver.memoryOverhead</code>, plus a driver-specific safety valve: <code>spark.driver.maxResultSize</code> (default 1g) — a hard cap on total serialized result size collected back to the driver (e.g. via <code>collect()</code>), which throws its own specific error rather than a generic heap OOM.</p>
+<h2 id="3-the-unified-memory-manager-execution-vs-storage">3. The Unified Memory Manager — Execution vs Storage</h2>
+<p>Since <strong>Spark 1.6</strong>, on-heap (and off-heap) usable memory is managed by the <strong>UnifiedMemoryManager</strong>, replacing the older static split.</p>
+<p><strong>Before 1.6 (StaticMemoryManager, legacy/historical):</strong></p>
+<ul>
+<li>Execution and Storage each got a fixed, non-negotiable fraction of memory.</li>
+<li>Simple but wasteful — an idle cache sat on reserved memory a running shuffle couldn't touch, and vice versa.</li>
+</ul>
+<p><strong>1.6+ (UnifiedMemoryManager):</strong></p>
+<ul>
+<li>Execution and Storage share one pool and <strong>borrow from each other dynamically</strong>.</li>
+<li><code>spark.memory.storageFraction</code> (default 0.5) defines the <strong>protected storage region</strong> as a fraction of the unified memory pool. Execution cannot evict cached blocks occupying this protected region; storage blocks above it may be evicted when execution needs memory.</li>
+<li>Storage may use otherwise-free execution memory, but it cannot forcibly evict memory currently in use by execution. The pools therefore share capacity dynamically while active execution allocations remain protected.</li>
+<li>This setting is not a promise that the protected region will be filled or that data survives executor loss, explicit <code>unpersist</code>, storage-level limitations, or other lifecycle events.</li>
+<li><strong>Practical consequence:</strong> a job that heavily caches data <em>and</em> runs a large shuffle/join in the same stage can see its cached blocks silently evicted mid-run, causing expensive recomputation from lineage the next time that data is needed — a classic "why is my cached DataFrame being recomputed?" production mystery.</li>
+</ul>
+<p><strong>Why this design:</strong> it maximizes utilization (unused Storage capacity is available to Execution and vice versa) while still protecting a baseline amount of cache from being wiped out entirely by one large job.</p>
+<h2 id="4-on-heap-vs-off-heap-memory-internals">4. On-Heap vs Off-Heap Memory (Internals)</h2>
+<p><strong>On-heap (default)</strong></p>
+<ul>
+<li>Standard JVM heap; every Spark object here is a normal Java/Scala object with JVM object headers, references, and boxing overhead.</li>
+<li>Subject to full JVM garbage collection — large heaps holding many live objects (big caches, wide shuffle buffers) can trigger long stop-the-world GC pauses, which stall tasks and can cause an executor to be marked unresponsive and killed by the driver.</li>
+</ul>
+<p><strong>Off-heap (opt-in via <code>spark.memory.offHeap.enabled=true</code>, sized by <code>spark.memory.offHeap.size</code>)</strong></p>
+<ul>
+<li>Allocated as native/direct memory (<code>sun.misc.Unsafe</code>), completely outside JVM heap accounting — the garbage collector never scans it.</li>
+<li>Off-heap allocation is an optional memory-management choice, not a synonym for Tungsten. Tungsten-era execution improvements include compact binary row formats (<code>UnsafeRow</code>), whole-stage code generation, and more efficient memory management; Spark SQL can use these techniques while much of its execution memory remains on-heap.</li>
+<li>Off-heap size is <strong>additive</strong> to <code>spark.executor.memory</code> — it is not carved out of the JVM heap, it's a second, independent pool (see the diagram in §2).</li>
+<li>Trade-offs: reduced tooling visibility (standard JVM heap dumps won't show it), and it's one more pool that must be explicitly sized rather than inheriting a single <code>executor.memory</code> setting.</li>
+</ul>
+<p><strong>Interview framing:</strong> off-heap exists specifically to reduce GC pressure and per-row object overhead for large, long-running, or shuffle/sort-heavy jobs — it's a performance and stability lever, not a default-on setting, and most clusters run without it enabled unless GC has become a measured, specific problem.</p>
+<h2 id="5-memory-overhead-whats-actually-in-it">5. Memory Overhead — What's Actually In It</h2>
+<p><code>spark.executor.memoryOverhead</code> (commonly derived from <code>spark.executor.memoryOverheadFactor</code> with a configurable minimum; defaults are cluster-manager and Spark-version dependent) is frequently treated as a vague "buffer," but it has specific, nameable contents:</p>
+<ul>
+<li><strong>JVM internals:</strong> thread stacks (one per concurrent task/thread), metaspace (class metadata, grows with the number of classes loaded — can matter with many UDFs/dependencies).</li>
+<li><strong>Native/shared libraries</strong> the JVM or its dependencies load.</li>
+<li><strong>NIO direct buffers</strong> used during shuffle block transfer over the network.</li>
+<li><strong>PySpark worker process memory</strong> — <em>by default</em>, if <code>spark.executor.pyspark.memory</code> is not explicitly set, all Python worker memory usage is paid for out of this overhead pool (see §7).</li>
+</ul>
+<p>If YARN reports that a container exceeded its memory limit, the problem may not be the JVM heap. The container limit also includes memory outside the executor heap, such as Python workers and native memory. In that case, increasing <code>spark.executor.memory</code> alone may not help. Check <code>spark.executor.memoryOverhead</code> and, when Python is the main consumer, the Python memory settings.</p>
+<h2 id="6-driver-memory-management">6. Driver Memory Management</h2>
+<p>The driver is structurally similar to an executor (its own JVM, its own on-heap Execution/Storage/User split via <code>spark.driver.memory</code>, plus <code>spark.driver.memoryOverhead</code>) but with a different workload profile — it doesn't run task computation, but it does:</p>
+<ul>
+<li>Build and hold the DAG/execution plan.</li>
+<li>Prepare and hold broadcast variables before distributing them.</li>
+<li>Aggregate/collect results from actions.</li>
+<li>Track task metadata, accumulators, and (in Structured Streaming) the query's running state metadata.</li>
+</ul>
+<p><strong>Driver-specific failure modes:</strong></p>
+<ul>
+<li><strong><code>collect()</code>/<code>toPandas()</code> on large data</strong> — pulls the entire result set into driver heap; the single most common driver OOM cause.</li>
+<li><strong><code>spark.driver.maxResultSize</code></strong> (default 1g) — a hard cap independent of heap size; exceeding it throws its own explicit error, distinguishable from a generic heap OOM, and exists specifically to fail fast before a runaway <code>collect()</code> can take down the whole application.</li>
+<li><strong>Oversized broadcasts</strong> — broadcasting a table larger than expected (misjudged <code>broadcast()</code> hint, or an auto-broadcast join threshold matching a table that grew past expectations) loads that full data into driver memory first, before shipping it to executors.</li>
+<li><strong>Client deploy mode risk</strong> — in <code>client</code> mode the driver runs on the submitting machine, which is often not sized like a cluster node; the same job might run fine in <code>cluster</code> mode purely because the driver gets proper cluster-grade memory there.</li>
+</ul>
+<h2 id="7-pyspark-python-worker-memory-deep-dive">7. PySpark / Python Worker Memory (Deep Dive)</h2>
+<p>This is the area most interview answers get shallow on, and it deserves its own full treatment because it doesn't fit the JVM-centric picture above at all.</p>
+<h3 id="71-the-architecture">7.1 The architecture</h3>
+<p>A PySpark executor is <strong>not just a JVM</strong> — it's a JVM process plus one or more <strong>separate Python worker subprocesses</strong> (forked OS processes, each with its own independent memory space, not threads inside the JVM).</p>
+<ul>
+<li>For the <strong>DataFrame/SQL API</strong> with no Python UDFs, execution happens almost entirely inside the JVM via Catalyst's optimized plan and Tungsten's binary execution — Python is only involved in building the plan, not running it. This is why "avoid Python UDFs" is such standard tuning advice: it keeps you entirely inside the fast, well-instrumented JVM path.</li>
+<li>For <strong>Python UDFs, <code>RDD.map</code>/<code>mapPartitions</code> with Python functions, or Pandas UDFs</strong>, every row (or batch of rows) must cross the JVM↔Python boundary:
+<code>JVM serializes → sends over a local socket/pipe → Python deserializes → executes Python code → Python serializes result → sends back → JVM deserializes</code>.</li>
+<li>This round trip is why Python UDFs are historically much slower than native Spark SQL functions — the serialization tax, not just "Python is slower," is the dominant cost for row-at-a-time UDFs.</li>
+</ul>
+<h3 id="72-why-it-breaks-the-jvm-centric-memory-picture">7.2 Why it breaks the JVM-centric memory picture</h3>
+<ul>
+<li>Each Python worker's memory usage is <strong>completely invisible to <code>spark.executor.memory</code></strong> — the JVM heap has no idea how much memory the Python interpreter next to it is consuming.</li>
+<li>The Spark UI's memory metrics (execution/storage memory, GC time) are <strong>JVM-centric</strong> — a job can look perfectly healthy in the UI while a Python worker silently balloons in memory (e.g., loading a large ML model per task, accumulating large Python-native lists/dicts, or inefficient pandas/numpy usage inside a UDF) right up until the container is killed.</li>
+<li>This is precisely why the failure surfaces as a <strong>cluster-manager container kill</strong> ("exceeded memory limits"), not a JVM <code>OutOfMemoryError</code> — the JVM heap itself may have plenty of headroom; it's the <em>total</em> container memory (JVM + Python workers + overhead) that's exhausted.</li>
+</ul>
+<h3 id="73-serialization-path-pickle-vs-arrow-a-major-specific-testable-distinction">7.3 Serialization path: Pickle vs Arrow (a major, specific, testable distinction)</h3>
+<ul>
+<li><strong>Legacy row-at-a-time Python UDFs</strong> use Python's <code>pickle</code> serialization, row by row — high per-row overhead, both in CPU (serialize/deserialize cost) and memory (temporary object churn on both sides of the boundary).</li>
+<li><strong>Pandas UDFs (a.k.a. vectorized UDFs)</strong> use <strong>Apache Arrow</strong> as the serialization format instead. Arrow is a columnar, zero-copy-friendly in-memory format — data is transferred in batches (as pandas Series/DataFrames on the Python side) rather than row-by-row Python objects, dramatically cutting both serialization overhead and peak memory churn.</li>
+<li><strong>Practical guidance, in order of preference:</strong> built-in SQL/DataFrame functions (no Python involvement) &gt; Pandas UDFs (Arrow, vectorized) &gt; row-at-a-time Python UDFs (pickle, slowest, most memory-churn-prone) — this ordering itself is a common interview question.</li>
+</ul>
+<h3 id="74-configs-specific-to-python-worker-memory">7.4 Configs specific to Python worker memory</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>What it controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.executor.pyspark.memory</code></td>
+<td>Optional executor-wide Python-worker memory allowance. When configured, it is accounted for in addition to executor overhead and can be enforced on supported platforms; when unset, Spark does not impose a Python limit and workers share the container/overhead budget with other non-JVM processes. Enforcement is Python-<code>resource</code>-module/platform dependent (not supported on Windows; not enforced on macOS).</td>
+</tr>
+<tr>
+<td><code>spark.python.worker.memory</code></td>
+<td>Memory used by the Python worker's <em>own</em> internal aggregation/sort buffering before it spills to disk on the Python side (default 512MB) — the Python-side analogue of <code>spark.memory.fraction</code>'s role in the JVM.</td>
+</tr>
+<tr>
+<td><code>spark.executor.memoryOverhead</code></td>
+<td>Non-heap/container allowance; when <code>spark.executor.pyspark.memory</code> is unset, Python-worker memory is generally paid from this container budget.</td>
+</tr>
+<tr>
+<td><code>spark.sql.execution.arrow.pyspark.enabled</code></td>
+<td>Enables Arrow optimization for supported PySpark operations such as <code>toPandas()</code>; Pandas UDFs already use Arrow as their interchange mechanism. Keep operation-specific defaults and fallback behavior in mind; benchmark and size batches rather than blindly enabling a setting.</td>
+</tr>
+<tr>
+<td><code>spark.sql.execution.arrow.maxRecordsPerBatch</code></td>
+<td>Caps how many rows go into a single Arrow batch sent to/from Python — tuning this trades off per-batch overhead against peak memory per batch.</td>
+</tr>
+</tbody>
+</table></div>
+<p>In Spark 4.3, <code>spark.executor.pyspark.memory</code> sets a memory allocation for Python workers across an executor. Spark divides that allocation among the task slots that can run at the same time. The number of slots depends on settings such as <code>spark.task.cpus</code> and resource profiles, not only on executor cores. If the calculated limit is less than 1 MiB per active task slot, Python tasks fail. Set the value to <code>0</code> to disable this limit. Recheck the calculation after changing task concurrency or resource profiles.</p>
+<h3 id="75-concurrency-multiplies-the-risk">7.5 Concurrency multiplies the risk</h3>
+<ul>
+<li>Spark can run multiple Python worker processes concurrently on an executor for Python-heavy stages (the concurrency is driven by available task slots and task CPU requirements). Each worker has its own memory footprint, which contributes to process/container usage and must be budgeted at executor level.</li>
+<li>If per-worker memory is the binding constraint, <strong>reducing <code>spark.executor.cores</code></strong> (fewer concurrent Python workers per executor) can fix a container-kill failure just as effectively as raising the memory allowance — and is often cheaper than requesting bigger nodes.</li>
+</ul>
+<h3 id="76-mitigation-checklist-specific-to-pyspark-memory-issues">7.6 Mitigation checklist, specific to PySpark memory issues</h3>
+<ol>
+<li>Replace Python UDFs with built-in SQL functions wherever the logic allows it — eliminates the boundary crossing entirely.</li>
+<li>Where a UDF is unavoidable, use a <strong>Pandas UDF</strong> over a row-at-a-time UDF to get Arrow's batching/columnar efficiency.</li>
+<li>Consider setting <code>spark.executor.pyspark.memory</code> when the target platform supports its accounting/enforcement and you have measured Python-worker pressure. Otherwise budget Python memory in executor overhead; do not assume the setting is a universal hard limit.</li>
+<li>If a UDF loads large objects (ML models, big lookup tables) per task, load them <strong>once per partition</strong> (<code>mapPartitions</code>-style patterns) or broadcast them from the driver, rather than reloading per row.</li>
+<li>If concurrency is the driver of memory pressure, reduce <code>spark.executor.cores</code> to shrink the number of simultaneous Python workers per executor.</li>
+<li>Watch executor and node-level OS memory metrics (not just the Spark UI), since Python worker memory won't appear in Spark's own JVM-centric instrumentation.</li>
+</ol>
+<h2 id="8-shuffle-memory-spill-mechanics">8. Shuffle Memory &amp; Spill Mechanics</h2>
+<p>Shuffle is one of the two biggest memory consumers (alongside caching), and it interacts with Execution memory specifically.</p>
+<ul>
+<li>During a shuffle (wide transformation), each task <strong>writes</strong> its output partitioned by key to local disk (shuffle write) and downstream tasks <strong>read</strong> the relevant partitions across the network (shuffle read).</li>
+<li>Sorting/aggregating this data uses Execution memory. When the data for a task exceeds its share of Execution memory, Spark <strong>spills</strong> the excess to local disk rather than failing outright — this is by design, a graceful degradation, not an error.</li>
+<li>The Spark UI exposes this directly: <strong>Spill (Memory)</strong> and <strong>Spill (Disk)</strong> metrics per stage/task. Non-zero, especially <em>growing</em>, spill is an early warning sign of memory pressure well before it becomes a hard OOM or a "No space left on device" disk failure (shuffle spill and OOM-avoidance are two sides of the same coin: not enough memory, so it goes to disk instead — until the disk runs out too).</li>
+<li><code>spark.sql.shuffle.partitions</code> (default 200, often far from ideal) controls the number of partitions after a shuffle in Spark SQL — too few means each partition (and its spill footprint) is large; too many creates scheduling overhead and many small files. <strong>Adaptive Query Execution (AQE)</strong>, enabled by default in modern Spark, can dynamically coalesce shuffle partitions at runtime, reducing the need to hand-tune this value.</li>
+<li><strong>Skew</strong> compounds all of this: one disproportionately large partition (a hot key) can blow past the memory available to a single task even when the <em>average</em> partition size looks completely reasonable — this is why per-task/per-partition metrics, not stage averages, are what you check when diagnosing memory-related shuffle failures.</li>
+</ul>
+<h2 id="9-broadcast-variables-memory">9. Broadcast Variables &amp; Memory</h2>
+<ul>
+<li><code>broadcast()</code> (explicit) or an automatic broadcast join (when a table is under <code>spark.sql.autoBroadcastJoinThreshold</code>, default 10MB) sends a full copy of the data to <strong>every executor</strong>, held in Storage memory there, to avoid a shuffle entirely for that join.</li>
+<li>The data must first be <strong>collected to the driver</strong>, then distributed — so an oversized broadcast is a driver memory risk <em>before</em> it's an executor memory risk.</li>
+<li>Because it's held in Storage memory per executor, a broadcast that's larger than expected (a table that grew since the threshold was tuned) can itself trigger the Execution-evicts-Storage dynamic from §3, or contribute to executor OOM if many large broadcasts are held simultaneously.</li>
+<li><strong>Tuning lever:</strong> lowering (or disabling, by setting to <code>-1</code>) <code>autoBroadcastJoinThreshold</code> protects against an unpredictable table silently growing into a memory problem; explicit <code>broadcast()</code> hints give you deliberate control instead of relying on the auto-threshold.</li>
+</ul>
+<h2 id="10-storage-levels-caching-strategy">10. Storage Levels &amp; Caching Strategy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Storage Level</th>
+<th>Form</th>
+<th>Spills to Disk?</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MEMORY_ONLY</code></td>
+<td>In-memory only; representation depends on API/language</td>
+<td>No (drops data instead)</td>
+<td>For Scala/Java RDDs this stores deserialized JVM objects; PySpark RDD data is serialized on the Python side. Partitions that do not fit are recomputed from lineage when needed.</td>
+</tr>
+<tr>
+<td><code>MEMORY_AND_DISK</code></td>
+<td>Memory with disk fallback; representation depends on API/language</td>
+<td>Yes</td>
+<td>For Scala/Java RDDs this is deserialized in-memory storage with disk fallback; PySpark's corresponding storage-level constants use Python-side serialization. Not the modern PySpark DataFrame default.</td>
+</tr>
+<tr>
+<td><code>MEMORY_AND_DISK_DESER</code></td>
+<td>DataFrame/Dataset default storage-level descriptor</td>
+<td>Yes</td>
+<td>Default for PySpark DataFrame <code>cache()</code>/<code>persist()</code> in Spark 3.0+; Spark SQL manages the actual cached columnar/binary representation. Verify the exact API's documented default.</td>
+</tr>
+<tr>
+<td><code>MEMORY_ONLY_SER</code></td>
+<td>Serialized bytes in memory</td>
+<td>No</td>
+<td>Primarily a Scala/Java RDD persistence level; compact but costs CPU to serialize/deserialize. Do not assume this named constant is exposed by PySpark.</td>
+</tr>
+<tr>
+<td><code>MEMORY_AND_DISK_SER</code></td>
+<td>Serialized in memory, spills to disk</td>
+<td>Yes</td>
+<td>Primarily a Scala/Java RDD persistence level; compact and avoids recomputation. PySpark's StorageLevel API exposes a smaller set of constants, and Python objects are serialized across the JVM boundary.</td>
+</tr>
+<tr>
+<td><code>DISK_ONLY</code></td>
+<td>Serialized on disk only</td>
+<td>Always</td>
+<td>For when memory is too constrained to hold any of it but recomputation would be too expensive to redo.</td>
+</tr>
+<tr>
+<td><code>*_2</code> suffix</td>
+<td>Any of the above, replicated to 2 executors</td>
+<td>—</td>
+<td>Adds resilience for the cached data itself (survives losing one executor), at double the storage cost.</td>
+</tr>
+<tr>
+<td><code>OFF_HEAP</code></td>
+<td>Serialized, in the off-heap pool</td>
+<td>Depends on off-heap sizing</td>
+<td>Requires <code>spark.memory.offHeap.enabled=true</code> (§4). Keeps cached data out of the GC-managed heap entirely — see §17 for detail. Missing from most summaries but a real, usable level.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>API-specific default:</strong> <code>DataFrame.cache()</code> / <code>DataFrame.persist()</code> in modern PySpark defaults to <code>MEMORY_AND_DISK_DESER</code>; PySpark RDD <code>cache()</code> defaults to <code>MEMORY_ONLY</code>. The Scala/Java RDD defaults and the PySpark representations differ, so don't apply one table row to every API. PySpark's <code>StorageLevel</code> constants do not include the <code>_SER</code> names shown for Scala/Java RDD persistence because Python objects are already serialized on the Python side.</p>
+<p><strong>When to cache:</strong> the same DataFrame/RDD feeds <strong>multiple actions or branches</strong>, and/or the upstream computation producing it is expensive relative to how often it's reused. Caching reflexively ("just in case") wastes Storage memory and increases the odds of the Execution-eviction dynamic from §3 kicking in mid-job.</p>
+<p><strong>Always <code>unpersist()</code></strong> once data is no longer needed — especially in long-running applications (Structured Streaming jobs, long notebook sessions) where cached blocks otherwise accumulate indefinitely and pressure both Storage and, indirectly, Execution memory.</p>
+<h2 id="11-complete-configuration-reference-table">11. Complete Configuration Reference Table</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.executor.memory</code></td>
+<td>1g</td>
+<td>On-heap JVM memory per executor</td>
+</tr>
+<tr>
+<td><code>spark.executor.memoryOverhead</code></td>
+<td>Derived from factor and minimum; platform/version dependent</td>
+<td>Native/JVM-internal overhead; also PySpark fallback</td>
+</tr>
+<tr>
+<td><code>spark.executor.pyspark.memory</code></td>
+<td>unset</td>
+<td>Dedicated Python worker memory allowance</td>
+</tr>
+<tr>
+<td><code>spark.python.worker.memory</code></td>
+<td>512MB</td>
+<td>Python-side aggregation/sort buffer before spilling</td>
+</tr>
+<tr>
+<td><code>spark.memory.offHeap.enabled</code></td>
+<td>false</td>
+<td>Turns on the off-heap pool</td>
+</tr>
+<tr>
+<td><code>spark.memory.offHeap.size</code></td>
+<td>0</td>
+<td>Size of the off-heap pool (additive to executor.memory)</td>
+</tr>
+<tr>
+<td><code>spark.memory.fraction</code></td>
+<td>0.6</td>
+<td>Share of (heap − reserved) usable for Execution+Storage combined</td>
+</tr>
+<tr>
+<td><code>spark.memory.storageFraction</code></td>
+<td>0.5</td>
+<td>Fraction of unified memory forming the storage region protected from execution-driven eviction</td>
+</tr>
+<tr>
+<td><code>spark.driver.memory</code></td>
+<td>1g</td>
+<td>On-heap memory for the driver</td>
+</tr>
+<tr>
+<td><code>spark.driver.memoryOverhead</code></td>
+<td>Derived from driver overhead factor and minimum; platform/version dependent</td>
+<td>Driver non-heap/container overhead; verify the effective request for the cluster manager</td>
+</tr>
+<tr>
+<td><code>spark.driver.maxResultSize</code></td>
+<td>1g</td>
+<td>Hard cap on total collected result size to the driver</td>
+</tr>
+<tr>
+<td><code>spark.sql.autoBroadcastJoinThreshold</code></td>
+<td>10MB</td>
+<td>Table size below which Spark auto-broadcasts for joins</td>
+</tr>
+<tr>
+<td><code>spark.sql.shuffle.partitions</code></td>
+<td>200</td>
+<td>Number of partitions after a shuffle in Spark SQL</td>
+</tr>
+<tr>
+<td><code>spark.sql.adaptive.enabled</code></td>
+<td>true (modern versions)</td>
+<td>Enables AQE — dynamic coalescing of shuffle partitions, skew join handling, etc.</td>
+</tr>
+<tr>
+<td><code>spark.sql.execution.arrow.pyspark.enabled</code></td>
+<td>false (version-dependent)</td>
+<td>Enables Arrow-based columnar transfer for Pandas UDFs/<code>toPandas()</code></td>
+</tr>
+<tr>
+<td><code>spark.sql.execution.arrow.maxRecordsPerBatch</code></td>
+<td>10000</td>
+<td>Rows per Arrow batch between JVM and Python</td>
+</tr>
+<tr>
+<td><code>spark.executor.cores</code></td>
+<td>varies</td>
+<td>Concurrent task slots per executor — also controls concurrent Python worker count</td>
+</tr>
+<tr>
+<td><code>spark.dynamicAllocation.enabled</code></td>
+<td>false</td>
+<td>Scales executor count up/down based on pending work</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="12-failure-modes-diagnostic-playbook">12. Failure Modes &amp; Diagnostic Playbook</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Most Likely Cause</th>
+<th>Where to Look</th>
+<th>Typical Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Driver <code>OutOfMemoryError</code></td>
+<td><code>collect()</code>/<code>toPandas()</code> on large data; oversized broadcast prep</td>
+<td>Driver logs, code review for actions</td>
+<td>Avoid full collects; increase <code>driver.memory</code> only if genuinely needed</td>
+</tr>
+<tr>
+<td><code>...bigger than spark.driver.maxResultSize</code></td>
+<td>Collected results exceed the explicit cap</td>
+<td>Error message itself is specific</td>
+<td>Reduce collected data volume; raise the cap deliberately if justified</td>
+</tr>
+<tr>
+<td>Executor <code>OutOfMemoryError</code> (JVM heap)</td>
+<td>Skewed partition, <code>groupByKey</code>, too many cores per executor, over-caching</td>
+<td>Spark UI Stages tab: per-task shuffle read/write and spill sizes</td>
+<td>Repartition, use <code>reduceByKey</code>/<code>aggregateByKey</code>, handle skew, reduce cores-per-executor</td>
+</tr>
+<tr>
+<td>Container killed: "exceeded memory limits"</td>
+<td>Container budget exhausted (possibly native or Python-worker memory), not necessarily JVM heap</td>
+<td>Executor/node OS-level memory monitoring, not just Spark UI</td>
+<td>Measure the source; adjust <code>memoryOverhead</code> and, only on supported platforms, consider <code>spark.executor.pyspark.memory</code> accounting/limits</td>
+</tr>
+<tr>
+<td>Slow stage with high Spill (Memory/Disk) but no failure yet</td>
+<td>Early memory pressure, not yet fatal</td>
+<td>Stages tab spill columns</td>
+<td>Tune proactively (repartition/memory) before it becomes a hard failure</td>
+</tr>
+<tr>
+<td>"No space left on device"</td>
+<td>Shuffle/spill files or logs filling local disk (not RAM at all)</td>
+<td><code>df -h</code> on node, <code>spark.local.dir</code> config, per-task shuffle write size</td>
+<td>Bigger/more local disks, fix skew, reduce spill via memory/partitioning</td>
+</tr>
+<tr>
+<td>Long GC pauses / executor marked unresponsive</td>
+<td>Large on-heap footprint, high live-object churn</td>
+<td>GC logs, executor UI "GC Time" column</td>
+<td>Consider off-heap memory, reduce cache size, increase parallelism to shrink per-task heap use</td>
+</tr>
+<tr>
+<td>Job "fine" in Spark UI but node OOM-kills the process anyway</td>
+<td>Python worker memory may be underrepresented by JVM-centric metrics</td>
+<td>OS-level (<code>top</code>/<code>ps</code>) memory on the node, not the Spark UI</td>
+<td>Measure worker RSS, budget it in overhead, and consider fewer concurrent Python tasks; explicit <code>pyspark.memory</code> is platform-dependent</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="13-tuning-checklist-best-practices">13. Tuning Checklist / Best Practices</h2>
+<ol>
+<li><strong>Size <code>memoryOverhead</code> deliberately</strong> for PySpark workloads rather than accepting a default blindly. Consider <code>spark.executor.pyspark.memory</code> only where its platform-specific resource limiting is supported; otherwise budget Python workers within overhead.</li>
+<li><strong>Prefer DataFrame/SQL built-ins over UDFs</strong>; prefer Pandas (Arrow) UDFs over row-at-a-time Python UDFs when a UDF is unavoidable.</li>
+<li><strong>Cache deliberately, not reflexively</strong> — and always <code>unpersist()</code> when done, especially in long-running apps.</li>
+<li><strong>Watch spill metrics as a leading indicator</strong>, not just failures as a lagging one.</li>
+<li><strong>Diagnose skew at the per-task level</strong>, not stage averages — a single hot partition can dominate memory pressure while the "average" looks fine.</li>
+<li><strong>Balance <code>executor.cores</code> against <code>executor.memory</code></strong>, not just maximize cores — more concurrent tasks (or, for PySpark, more concurrent Python workers) means more simultaneous consumers of the same fixed memory pool.</li>
+<li><strong>Use <code>cluster</code> deploy mode for production</strong> so the driver gets proper resources, not whatever machine happened to submit the job.</li>
+<li><strong>Set <code>spark.driver.maxResultSize</code> intentionally</strong> rather than leaving the default as an accidental, hard-to-explain failure trigger.</li>
+<li><strong>Turn on AQE</strong> (default in modern Spark) rather than hand-tuning <code>shuffle.partitions</code> from scratch — let the runtime coalesce partitions and handle skewed joins where possible.</li>
+<li><strong>Monitor at the OS/node level for PySpark</strong>, not just the Spark UI — the UI's memory metrics are JVM-centric and blind to Python worker processes.</li>
+</ol>
+<h2 id="14-interview-quick-reference-rapid-fire">14. Interview Quick-Reference (Rapid Fire)</h2>
+<ul>
+<li><strong>Total executor memory</strong> = <code>executor.memory</code> (on-heap) + <code>offHeap.size</code> (if enabled) + <code>memoryOverhead</code> + <code>pyspark.memory</code> (if set).</li>
+<li><strong>Unified Memory Manager</strong> (since 1.6): Execution and Storage share one pool; Execution can evict Storage, never the reverse; <code>storageFraction</code> sets Storage's protected minimum.</li>
+<li><strong>On-heap vs off-heap:</strong> off-heap is additive, native, GC-free, used by Tungsten; exists to cut GC pauses and per-object overhead.</li>
+<li><strong><code>memoryOverhead</code> exhaustion → container killed</strong> by the cluster manager; this is different from a JVM heap <code>OutOfMemoryError</code>.</li>
+<li><strong>PySpark workers are separate OS processes</strong> with memory outside the JVM heap; unless <code>spark.executor.pyspark.memory</code> is set, their memory usage shares the executor overhead budget. The Python memory cap depends on Python's <code>resource</code> support (notably unsupported on Windows and not enforced on macOS).</li>
+<li><strong>Pickle vs Arrow:</strong> row-at-a-time Python UDFs use pickle (slow, high overhead); Pandas UDFs use Arrow (columnar, batched, much faster and lighter).</li>
+<li><strong>Spill is a warning, not a failure</strong> — Spark spills Execution memory overflow to disk gracefully; rising spill predicts future OOM or disk-space failures.</li>
+<li><strong><code>spark.driver.maxResultSize</code></strong> is a distinct, deliberate cap — different failure signature from a driver heap OOM.</li>
+<li><strong>Order of preference for Python logic:</strong> built-in SQL functions &gt; Pandas UDFs (Arrow) &gt; row-at-a-time Python UDFs (pickle).</li>
+<li><strong>Caching best practice:</strong> cache only what's reused across multiple actions/branches; always <code>unpersist()</code> when done.</li>
+</ul>
+<h2 id="15-serialization-memory-kryo-vs-java">15. Serialization &amp; Memory: Kryo vs Java</h2>
+<p>This was missing from the original file, but it's a direct, frequently-tested lever on memory footprint — not just a performance detail.</p>
+<ul>
+<li>Spark's <strong>default general-purpose serializer is Java serialization</strong> for RDD/object serialization; Spark SQL uses its own internal representations and execution paths for many operations, so this setting does not describe every SQL shuffle or cached DataFrame.</li>
+<li><strong>Kryo</strong> (<code>spark.serializer=org.apache.spark.serializer.KryoSerializer</code>) produces <strong>significantly more compact</strong> serialized representations and serializes/deserializes faster. This matters for memory management specifically because:
+<ul>
+<li>For RDDs that are persisted in serialized storage levels, Kryo can reduce serialized object size compared with Java serialization. The exact benefit depends on object shape and registration/configuration.</li>
+<li>Kryo may reduce serialization bytes in RDD/object shuffle paths; do not extrapolate this to Spark SQL <code>UnsafeRow</code>/Tungsten execution.</li>
+<li><strong>Broadcast variables</strong> are also serialized to be shipped to executors — a large broadcast table serializes smaller (and ships faster) under Kryo.</li>
+</ul>
+</li>
+<li><strong>Trade-off:</strong> Kryo doesn't serialize arbitrary classes as seamlessly out of the box — for best results (and to avoid falling back to a slower reflection-based path) you register your custom classes with <code>spark.kryo.registrationRequired=true</code> and <code>conf.registerKryoClasses(Array(classOf[MyClass]))</code>. Without registration it still works, just less optimally.</li>
+<li><strong>Practical guidance:</strong> benchmark Kryo for RDDs or custom JVM object workflows that actually use Spark serialization heavily. It does not switch Spark SQL internal row encoding or make every DataFrame shuffle smaller, so it is not a universal SQL tuning win. Use the Spark UI and serializer metrics to justify it.</li>
+</ul>
+<h2 id="16-structured-streaming-state-store-memory-advanced">16. Structured Streaming State Store Memory (Advanced)</h2>
+<p>This is a distinct memory consumer that the original file didn't cover at all, and it's a common source of OOM specifically in <strong>stateful streaming jobs</strong> (windowed aggregations, <code>mapGroupsWithState</code>, stream-stream joins, deduplication).</p>
+<ul>
+<li>Stateful operations in Structured Streaming must keep <strong>running state between micro-batches</strong> (e.g., partial aggregates for an open window, or rows buffered for a stream-stream join waiting on a match). This state lives in a <strong>State Store</strong>, one per stateful partition.</li>
+<li><strong>Default state store</strong>: an in-memory <code>HashMap</code>-backed store, checkpointed to HDFS/durable storage between batches. This means the <em>live</em> working state for every open group/window sits in <strong>executor JVM heap</strong> (Execution/Storage-adjacent, but tracked separately from the Unified Memory Manager pools above) — it competes for the same heap as everything else on that executor.</li>
+<li><strong>The failure mode:</strong> if windows are large, watermarking is too loose (or absent), or cardinality of grouping keys is very high, state can grow <strong>unbounded</strong> across batches, since Spark can't evict state it doesn't yet know is safe to drop (no watermark) — this is a classic, slow-building OOM that looks fine for hours before it fails, distinct from the shuffle/cache-driven OOMs covered above.</li>
+<li><strong>RocksDB state store</strong> (<code>spark.sql.streaming.stateStore.providerClass = RocksDBStateStoreProvider</code>) is the mitigation: it keeps state <strong>off-heap and spillable to local disk</strong>, dramatically raising how much state a job can hold before hitting JVM heap limits — at some cost in per-access latency versus the pure in-memory default.</li>
+<li><strong>Tuning levers specific to this:</strong> set a <strong>watermark</strong> (<code>withWatermark</code>) so old state can actually be dropped; bound window sizes appropriately; consider RocksDB for any job with large or unbounded key cardinality; monitor the Spark UI's Structured Streaming tab for <strong>state row count and memory used per operator</strong>, which is where this problem shows up before it becomes a failure.</li>
+</ul>
+<h2 id="17-executor-memory-sanity-checks-practical-gotchas">17. Executor Memory Sanity Checks &amp; Practical Gotchas</h2>
+<p>A few small, concrete facts that didn't fit elsewhere but are worth knowing:</p>
+<ul>
+<li>Spark enforces a <strong>minimum executor memory</strong> relative to the ~300 MiB reserved memory. The Spark 4.3 configuration reference lists a minimum of 450 MiB for <code>spark.executor.memory</code> (about 1.5 × the reserved amount); setting it below the supported minimum fails at startup rather than producing a normal runtime heap OOM. Verify the target release's minimum when using custom distributions.</li>
+<li><strong><code>spark.rdd.compress</code></strong> (default <code>false</code>) controls compression of serialized RDD partitions; it can shrink persisted RDD data at some CPU cost. It is not a universal compression switch for every DataFrame cache representation.</li>
+<li><strong>Off-heap has its own dedicated persistence level</strong>, <code>StorageLevel.OFF_HEAP</code> — caching with this level requires <code>spark.memory.offHeap.enabled=true</code> and stores cached data in the off-heap pool (§4) rather than on-heap Storage memory. It is a real, usable option for jobs that already run with off-heap enabled and want cached data to avoid GC/heap pressure too.</li>
+<li>Memory-related config changes (<code>executor.memory</code>, <code>memory.offHeap.*</code>, <code>executor.memoryOverhead</code>) require an <strong>application restart</strong> to take effect — they cannot be changed on a running <code>SparkContext</code>/<code>SparkSession</code>, unlike some SQL-level configs (e.g., <code>shuffle.partitions</code>) which can be set per-query at runtime.</li>
+</ul>
+<h2 id="18-memory-budgeting-a-worked-process-and-anti-patterns">18. Memory Budgeting: A Worked Process and Anti-Patterns</h2>
+<p>Use this order when sizing or diagnosing an executor:</p>
+<ol>
+<li>Start with the <strong>container/pod limit</strong>, not just <code>spark.executor.memory</code>. Record heap, memory overhead, explicit off-heap size, separately configured PySpark memory, and any platform-specific additions. Avoid double-counting PySpark memory: when it is not separately set, Python processes commonly consume overhead.</li>
+<li>Estimate concurrent task slots (<code>floor(executor cores / spark.task.cpus)</code>, before custom-resource constraints) and the peak per-task working set. A 4-core executor can have several tasks, Python workers, shuffle buffers, and cached blocks active at once.</li>
+<li>Separate <strong>JVM heap OOM</strong> from <strong>container OOM kill</strong>. Inspect executor stderr, cluster-manager events, process-tree/RSS metrics, GC logs, native memory, Python workers, and RocksDB/Arrow usage.</li>
+<li>Look at task-level spill and skew before blindly increasing heap. More memory does not fix a single pathological hot-key partition or an unbounded streaming state store.</li>
+<li>Cache only reusable expensive results; select an appropriate storage level and unpersist deliberately. Caching competes with execution memory and can increase recomputation.</li>
+</ol>
+<p><strong>Common incorrect mental models to avoid:</strong> Spark is not an in-memory-only engine; not every DataFrame is cached; off-heap is not automatically enabled; the UI's JVM heap metrics do not represent Python/native process memory; and setting Kryo does not change all Spark SQL internal serialization.</p>
+<h3 id="worked-example-executor-memory-pressure">Worked example: an executor fails during a wide aggregation</h3><p>Imagine a daily job groups a large event dataset by customer and builds a collection of every event for each customer. The job finishes most tasks, but one task spills heavily and eventually fails. Increasing executor memory may hide the symptom for one run without fixing the operation that creates the oversized value.</p><div class="table-wrap"><table><thead><tr><th>Evidence</th><th>What it suggests</th><th>What to check next</th></tr></thead><tbody>
+<tr><td>One task reads far more shuffle data than the median</td><td>A hot key or uneven partition is concentrating work</td><td>Compare key frequencies and per-task shuffle-read bytes</td></tr>
+<tr><td>High memory/disk spill with long GC pauses</td><td>The task's working set is putting pressure on the executor heap</td><td>Inspect the aggregation, sort, cache, and number of concurrent task slots</td></tr>
+<tr><td>Container is killed but there is no JVM heap OOM</td><td>Process memory outside the JVM heap may be the cause</td><td>Compare process RSS with heap, overhead, Python workers, native buffers, and container limits</td></tr>
+</tbody></table></div><p>Look at the operation itself. An aggregation such as <code>collect_list(event_payload)</code> can create a very large per-key result when one customer has an unusually large number of events. The problem is not simply that the executor is too small: the application is asking one task to build a large in-memory collection.</p><pre data-language="python"><code class="language-python"># Risky when one key can have an unbounded number of events
+all_events = events.groupBy("customer_id").agg(
+    F.collect_list("event_payload").alias("events")
+)
+
+# Prefer a bounded summary when that matches the business requirement
+customer_summary = events.groupBy("customer_id").agg(
+    F.count("*").alias("event_count"),
+    F.sum("amount").alias("total_amount")
+)</code></pre><ol>
+<li>Confirm whether the failure is a JVM heap OOM or a container-level kill.</li>
+<li>Find the failed stage and compare task-level shuffle read, spill, GC time, and duration. Do not rely on stage averages.</li>
+<li>Inspect the physical plan for the shuffle and aggregation operators. Check whether one key or one input partition is much larger than the rest.</li>
+<li>Change the data operation first: avoid unbounded collections, pre-aggregate when semantics allow, or handle a hot key deliberately.</li>
+<li>Re-run with the same input and compare output correctness, task distribution, spill, GC, and runtime before changing executor size.</li>
+</ol><p class="key-point"><strong>Teaching point:</strong> memory tuning starts by finding what is using memory and why. Add memory only after ruling out skew, unbounded per-key state, unnecessary caching, and excessive task concurrency.</p></article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="04-Joins.html"><small>← Previous guide</small><strong>Apache Spark Joins: Semantics, Physical Plans, and Tuning</strong></a><a class="next" href="06-Performance-Tuning.html"><small>Next guide →</small><strong>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

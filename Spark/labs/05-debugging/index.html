@@ -1,0 +1,75 @@
+<!doctype html>
+<!DOCTYPE html>
+
+<!DOCTYPE html>
+
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/><meta content="Production Debugging — Apache Spark practical labs" name="description"/>
+<title>Production Debugging | Apache Spark Practical Labs</title>
+<link href="../../assets/theme.css" rel="stylesheet"/>
+<style>
+.lab-main{width:100%;max-width:none;margin:68px auto 0;padding:38px clamp(24px,3vw,58px) 84px}
+.lab-main .markdown-body>h1:first-child{margin-top:0}
+.lab-files{margin:28px 0 0;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lab-files h2{margin:0 0 12px;font-size:16px}
+.lab-files ul{display:flex;flex-wrap:wrap;gap:9px;padding:0;list-style:none;margin:0}
+.lab-files li{margin:0;padding:0}
+.lab-files a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font-size:12px}
+.lab-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:24px 0}
+.lab-card{display:block;padding:19px 20px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.lab-card:hover{border-color:var(--accent);text-decoration:none;transform:translateY(-2px)}
+.lab-card small{display:block;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.lab-card strong{display:block;margin:6px 0;font-size:17px}
+.lab-card span{display:block;color:var(--muted);font-size:13px;line-height:1.55}
+.lab-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:25px}
+.lab-nav a{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12px;font-weight:700}
+@media(max-width:700px){.lab-cards{grid-template-columns:1fr}}
+
+/* Lab reading layout polish */
+.lab-main .markdown-body > h1:first-child { margin-bottom: 26px; }
+.lab-main .markdown-body h2 { margin-top: 42px; }
+.lab-main .markdown-body p { max-width: none; }
+.lab-main .markdown-body pre { margin-top: 18px; }
+.lab-main .markdown-body li { max-width: none; }
+</style></head><body>
+<header class="topbar">
+<a class="brand" href="../../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Core Lab 05 · Practical engineering</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<main class="lab-main"><div class="lab-nav"><a href="../../index.html">← Guide library</a><a href="../index.html">All practical labs</a></div>
+<article class="markdown-body"><h1>Lab 05 — Production Debugging: Skew, Plans, and Event Logs</h1>
+<h2>Goal</h2>
+<p>Run a deterministic workload with a hot join key, capture an event log, and use the Spark UI to distinguish skew from a general resource bottleneck.</p>
+<h2>Run</h2>
+<pre><code class="language-bash">cd labs/05-debugging
+python run.py
+pytest -q
+</code></pre><p class="key-point"><strong>Why these settings matter:</strong> The dimension table is intentionally small. Without a guardrail, Spark can broadcast it automatically and remove the shuffle from the exercise. This lab sets <code>spark.sql.autoBroadcastJoinThreshold=-1</code>, disables AQE for a predictable baseline, and prefers sort-merge joins. The plan should contain <code>Exchange</code> and <code>SortMergeJoin</code>; the exercise is not complete if it shows <code>BroadcastHashJoin</code>.</p>
+<p>The script waits after the job finishes so you can inspect the live UI at <code>http://localhost:4040</code>. Press Enter to stop it. Event logs are written under <code>outputs/event-logs/</code>.</p>
+<h2>Diagnosis exercise</h2>
+<ol>
+<li>Open the SQL tab and identify the join and exchange operators.</li>
+<li>Open the Stages tab and compare task duration, shuffle-read bytes, and spill across tasks.</li>
+<li>Compare max, median, and p95 task metrics. A large gap suggests skew/stragglers; uniformly high values suggest a systemic cause.</li>
+<li>Inspect the Executors tab for GC, failed tasks, and executor loss.</li>
+<li>Change one item (AQE, partition count, pre-aggregation, or a skew strategy) and run again. Verify row count and join correctness before comparing runtime.</li>
+<li>Record the Spark version, input rows, configuration, plan, task distribution, elapsed time, and root cause.</li>
+</ol>
+<h2>Runbook template</h2>
+<ul>
+<li><strong>Symptom:</strong></li>
+<li><strong>Impact / affected interval:</strong></li>
+<li><strong>Evidence:</strong> stage ID, operator, task distribution, shuffle/spill/GC, logs:</li>
+<li><strong>Hypothesis:</strong></li>
+<li><strong>One change tested:</strong></li>
+<li><strong>Correctness check:</strong></li>
+<li><strong>Before/after measurement:</strong></li>
+<li><strong>Rollback / next action:</strong></li>
+</ul>
+<p>This is a local diagnostic exercise. It teaches where to look; production remediation must be validated on the actual cluster manager, storage system, and data distribution.</p>
+<section class="lab-files"><h2>Project files</h2><ul><li><a href="run.py"><code>run.py</code></a></li><li><a href="tests/conftest.py"><code>tests/conftest.py</code></a></li><li><a href="tests/test_workload.py"><code>tests/test_workload.py</code></a></li><li><a href="workload.py"><code>workload.py</code></a></li></ul></section></article></main>
+<script defer="" src="../../assets/app.js"></script></body></html>

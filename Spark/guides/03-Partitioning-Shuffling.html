@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Spark Partitioning &amp; Shuffling — Apache Spark technical guide" name="description"/>
+<title>Spark Partitioning &amp; Shuffling | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a aria-current="page" class="active" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="spark-partitioning-shuffling">Spark Partitioning &amp; Shuffling</h1><h2 id="1-why-this-topic-sits-at-the-center-of-spark-performance">1. Why This Topic Sits at the Center of Spark Performance</h2>
+<p>The size and balance of partitions affect how much work Spark can run at once. Too few partitions can leave cores idle. Too many tiny partitions add scheduling overhead and can create many small output files. A shuffle changes the data layout, so it is useful to understand where those boundaries occur. The rest of this guide shows how to spot these patterns in plans and task metrics.</p>
+<h2 id="2-what-a-partition-actually-is">2. What a Partition Actually Is</h2>
+<ul>
+<li>A <strong>partition</strong> is a logical division of a distributed dataset (RDD/DataFrame). A task processes one partition for a stage attempt; the partition is not permanently owned by an executor and its data may be fetched from storage or another executor.</li>
+<li>Partitions are the unit of <strong>parallelism</strong> — the number of partitions roughly caps the number of tasks that can run concurrently for a given stage (bounded further by available executor cores).</li>
+<li>Every partition's data, when an RDD is created from an external source, is typically determined by that source's own splitting logic — e.g., HDFS/S3 file splits, Parquet row-group boundaries, or a JDBC query's partitioning column.</li>
+<li>A partition is not inherently tied to a physical machine permanently — it's a logical division that Spark schedules tasks against; a given partition could be processed on different executors across retries or re-execution.</li>
+</ul>
+<h2 id="3-how-initial-partition-count-is-determined">3. How Initial Partition Count Is Determined</h2>
+<p><strong>Reading files (the common case):</strong></p>
+<ul>
+<li>For file-based sources (CSV, JSON, Parquet, ORC, text), Spark computes partitions based on total input size divided by <code>spark.sql.files.maxPartitionBytes</code> (default 128MB) — roughly, one partition per 128MB of input, subject to file-splittability (a single unsplittable compressed file, e.g., gzip, cannot be divided across partitions no matter how large it is — this is a common, easy-to-miss source of a single oversized partition).</li>
+<li><code>spark.sql.files.openCostInBytes</code> (default 4MB) factors in the overhead of opening each file, so many small files get grouped together into fewer, larger partitions when their combined size is still below the target — this is Spark's built-in mitigation for the small-file problem on read, though it doesn't eliminate the problem on write (see §9).</li>
+<li><code>spark.sql.files.maxPartitionBytes</code> sets a target <em>ceiling</em> on partition size; its counterpart, <code>spark.sql.files.minPartitionNum</code>, sets a <strong>suggested minimum</strong> number of partitions (default: unset; when unset, Spark uses <code>spark.sql.leafNodeDefaultParallelism</code> as the default parallelism input) — relevant for the opposite failure mode from §3.1: a small-ish but splittable file that would otherwise produce too few partitions to use available parallelism well. Since Spark 3.5, <code>spark.sql.files.maxPartitionNum</code> can suggest a maximum; neither setting is a hard guarantee.</li>
+<li><strong>Object storage (S3, ADLS, GCS) has its own wrinkle worth knowing</strong>, distinct from HDFS: these systems do not expose HDFS-style block locality, and Spark plans file scan partitions from object metadata, file sizes, splittability, and byte-range/format boundaries rather than scheduling around local HDFS blocks — splittability (§3.1) still applies, but <strong>listing</strong> a large number of files/objects before any partitioning decision can even be made is itself a real, sometimes underestimated cost on object storage, since it goes through a metadata API rather than a fast local filesystem listing. A directory with a very large number of files can make the driver-side listing step itself a noticeable part of total job startup time, independent of how well the eventual partitioning turns out.</li>
+</ul>
+<p><strong>Reading from JDBC:</strong></p>
+<ul>
+<li>Without explicit partitioning options, a JDBC read pulls through a <strong>single partition/connection</strong> — a serious bottleneck for large tables. Specifying <code>partitionColumn</code>, <code>lowerBound</code>, <code>upperBound</code>, and <code>numPartitions</code> lets Spark issue parallel range predicates. <strong>Important:</strong> <code>lowerBound</code> and <code>upperBound</code> calculate the partition stride; they do not filter the table. All rows are returned, including values below or above those bounds. Use an explicit <code>WHERE</code> predicate (or the <code>predicates</code> API) when you need filtering. The partition column must be numeric, date, or timestamp, and <code>numPartitions</code> also controls the maximum concurrent JDBC connections.</li>
+<li>An alternative to the bound-based approach is the <code>predicates</code> parameter — an explicit list of <code>WHERE</code>-clause fragments, one per desired partition, giving direct control over exactly how the data is divided (useful when the partition column isn't a clean numeric range, or when a more deliberate, non-uniform split is wanted).</li>
+</ul>
+<p><strong>Parallelized collections:</strong></p>
+<ul>
+<li><code>sc.parallelize(data, numSlices)</code> — partition count is explicit, defaulting to <code>spark.default.parallelism</code> if not specified (typically based on total available cores across the cluster, with a minimum default of 2; manager-specific behavior applies).</li>
+</ul>
+<p><strong>After a shuffle:</strong></p>
+<ul>
+<li>Partition count resets to whatever the shuffle operation specifies — for DataFrame/SQL operations, this is governed by <code>spark.sql.shuffle.partitions</code> (default 200), <strong>regardless of the input data's actual size</strong> — a flat default that is very often wrong for both small jobs (200 partitions for a 10MB dataset is wasteful overhead) and large jobs (200 partitions for a 500GB shuffle means every partition is ~2.5GB, likely to spill or OOM).</li>
+</ul>
+<h3 id="31-file-splittability-and-compression-why-a-big-file-can-still-be-one-partition">3.1 File Splittability and Compression — Why a "Big" File Can Still Be One Partition</h3>
+<p>The one-line warning above (<code>§3</code>, "a single unsplittable compressed file cannot be divided") is worth unpacking fully, because it's a silent, easy-to-miss cause of a single task becoming a bottleneck for an entire job, with no error raised anywhere — the job just runs, slowly, with one task doing far more work than the rest.</p>
+<p>A file is splittable when Spark can start reading it from different byte positions and still find complete records. Spark can then divide the file into several input partitions and let several tasks read it in parallel. If a file is not splittable, one task must read the whole file. Settings such as <code>spark.sql.files.maxPartitionBytes</code> control how Spark splits files that support splitting; they cannot make an unsplittable file splittable.</p>
+<p><strong>Plain/row-oriented formats (CSV, JSON, text) — splittability depends entirely on compression:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Compression</th>
+<th>Splittable?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>None (plain <code>.csv</code>, <code>.json</code>, <code>.txt</code>)</td>
+<td>Yes</td>
+<td>Any byte offset can be scanned forward to the next line/record boundary.</td>
+</tr>
+<tr>
+<td><strong>gzip</strong></td>
+<td><strong>No</strong></td>
+<td>gzip's compressed stream has no internal synchronization points — decoding byte N requires having decoded everything before it, so the whole file must be read sequentially by one task.</td>
+</tr>
+<tr>
+<td><strong>Snappy</strong> (raw, on plain text)</td>
+<td>No (in practice)</td>
+<td>Hadoop's standard Snappy codec, applied to a raw file, has the same sequential-dependency problem as gzip for generic splitting purposes.</td>
+</tr>
+<tr>
+<td><strong>bzip2</strong></td>
+<td><strong>Yes</strong></td>
+<td>bzip2 compresses in independent blocks with byte-aligned synchronization markers between them, so a reader can locate a block boundary and start decoding from there — Hadoop/Spark can exploit this to split a <code>.bz2</code> file into multiple partitions.</td>
+</tr>
+<tr>
+<td><strong>LZO</strong></td>
+<td>Yes, but only with an index</td>
+<td>LZO is block-based like bzip2, but Hadoop needs a separate <code>.lzo.index</code> file (built via a one-time indexing job) to know where block boundaries fall — without the index, it behaves as unsplittable.</td>
+</tr>
+<tr>
+<td><strong>Zstd</strong></td>
+<td>No (in practice, for raw text)</td>
+<td>Same category as gzip/Snappy for plain-file splitting purposes in standard Hadoop/Spark input handling, despite being a strong, fast codec in general.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Columnar container formats (Parquet, ORC) — splittability is a property of the format itself, not the compression codec:</strong></p>
+<ul>
+<li>Parquet and ORC are splittable <strong>regardless of which internal compression codec is used</strong> (gzip, Snappy, Zstd, LZ4 are all common choices here) — this is a frequent point of confusion, since gzip is unsplittable for plain text but perfectly fine inside a Parquet file.</li>
+<li>The reason: these formats don't compress the file as one continuous stream the way a gzipped text file does. They compress <strong>independently per column chunk, within row groups (Parquet) or stripes (ORC)</strong> — and the file's footer metadata records exactly where each row group/stripe begins and ends. A reader can jump straight to a row group boundary (known from the footer, read first) and decompress just that self-contained chunk, with no dependency on anything before it.</li>
+<li>This is a direct, practical reason converting large unsplittable sources (big gzipped CSV/JSON logs, for instance) into Parquet or ORC is such a common first optimization step for a pipeline — it doesn't just add columnar pruning and predicate pushdown, it also fixes the splittability problem at the same time, even if the Parquet file itself still uses gzip internally for its block compression.</li>
+<li><strong>Avro</strong> behaves similarly — it's a splittable binary container format with internal sync markers between blocks, independent of whichever codec compresses those blocks.</li>
+</ul>
+<p>For example, a single 20 GB gzipped CSV file may create only one input partition. One task then reads the entire file while other cores sit idle. In the Spark UI, you may see a stage with one task taking almost all of the stage time. This is an input-splitting problem, not ordinary data skew: there is only one partition, so Spark has nothing to spread across the cluster.</p>
+<p><strong>Mitigations:</strong></p>
+<ol>
+<li><strong>Convert to a splittable format at ingestion</strong> — Parquet/ORC/Avro, which also brings the columnar/pushdown benefits discussed elsewhere in this guide.</li>
+<li><strong>Switch to a splittable compression codec</strong> if staying in a row-oriented format — bzip2 for text, or LZO with its index file built — accepting bzip2's slower compression/decompression speed as the trade-off for parallelism.</li>
+<li><strong>Pre-split the file before it reaches Spark</strong> — e.g., splitting one giant gzip file into many smaller gzip files upstream (each individually unsplittable, but now there are enough of them that Spark can at least assign one per task, restoring task-level parallelism even without true in-file splitting).</li>
+<li><strong>Decompress to plain text first</strong> (trading storage space for splittability) if converting formats or re-compressing isn't feasible — makes the file trivially splittable again at the cost of disk space and losing compression's storage/IO benefits.</li>
+</ol>
+<h2 id="4-partitioning-schemes-hash-range-and-custom">4. Partitioning Schemes: Hash, Range, and Custom</h2>
+<p><strong>Hash Partitioning (the default for most shuffles)</strong></p>
+<ul>
+<li>Each row's partition is determined by <code>hash(key) % numPartitions</code>.</li>
+<li>Simple and fast, and gives a reasonably even distribution <strong>as long as keys themselves are reasonably evenly distributed</strong> — a small number of very frequent keys (skew) breaks this evenness regardless of how good the hash function is, since all rows sharing a key always land in the same partition by construction.</li>
+<li>Used by default for operations like <code>groupByKey</code>, <code>reduceByKey</code>, <code>join</code> (on the shuffle side), and <code>repartition(n, col1, col2, ...)</code> <strong>when columns are explicitly specified</strong>.</li>
+<li><strong>Correction worth being precise about:</strong> <code>repartition(n)</code> called <strong>without</strong> any columns does <em>not</em> use hash partitioning — it uses round-robin partitioning instead (next section), specifically because hash partitioning alone can't guarantee even distribution, and even distribution is usually the entire point of calling plain <code>repartition(n)</code>.</li>
+</ul>
+<p><strong>Range Partitioning</strong></p>
+<ul>
+<li>Partitions are built from <strong>contiguous ranges of sorted key values</strong>, rather than a hash — partition boundaries are determined by sampling the data to estimate roughly equal-sized ranges.</li>
+<li>Used by <code>sortBy</code>/<code>orderBy</code>/<code>repartitionByRange</code>, and anywhere a globally sorted output across partitions is required (so that partition 0 holds the smallest keys, partition 1 the next range, and so on, with no overlap).</li>
+<li>More expensive to set up (requires a sampling pass to estimate good boundaries) but necessary whenever downstream processing needs sorted, non-overlapping partitions rather than just "spread the data out."</li>
+</ul>
+<p><strong>Round-Robin Partitioning</strong></p>
+<ul>
+<li>Rows are distributed across the target partition count roughly evenly, <strong>with no regard to key values at all</strong> — this is what plain <code>repartition(n)</code> (no columns) actually uses, both at the DataFrame level and, functionally, at the RDD level (<code>rdd.repartition(n)</code> is implemented as <code>coalesce(n, shuffle=true)</code> with randomized keys to spread data evenly rather than by any meaningful key).</li>
+<li>Produces the most evenly-sized partitions of any scheme, which is exactly why it's the default when no columns are given — but provides <strong>no co-location guarantee whatsoever</strong>. Rows sharing a key can land in completely different partitions, so this is not usable immediately before a key-dependent operation (a join, a groupBy) without another shuffle happening anyway to re-establish co-location.</li>
+</ul>
+<p><strong>Custom Partitioner</strong></p>
+<ul>
+<li>At the RDD API level, a custom <code>Partitioner</code> subclass can implement arbitrary logic for <code>getPartition(key)</code> — useful for domain-specific distribution requirements a hash or range partitioner can't express (e.g., co-locating specific known key groups together, or implementing a partitioning scheme that matches an external system's own sharding for efficient joins against it).</li>
+<li>The DataFrame/SQL API doesn't expose custom partitioners directly in the same way, though <code>repartition(n, col1, col2, ...)</code> gives hash-based control over which columns drive the partitioning without a fully custom implementation.</li>
+</ul>
+<h2 id="5-shuffle-mechanics-what-actually-happens-on-the-wire">5. Shuffle Mechanics: What Actually Happens on the Wire</h2>
+<p>A shuffle is triggered by any <strong>wide transformation</strong> — an operation where an output partition can depend on data from many/all input partitions (<code>groupByKey</code>, <code>join</code>, <code>distinct</code>, <code>repartition</code>, any aggregation requiring grouping by key). Understanding its internal steps explains most shuffle-related tuning:</p>
+<ol>
+<li><strong>Map (write) side:</strong> each task in the upstream stage writes its output records, bucketed by target partition (via the partitioner), to local disk as <strong>shuffle files</strong> — generally one combined, sorted data file plus an index file per map task (modern Spark uses <strong>sort-based shuffle</strong> exclusively, having deprecated the older hash-based shuffle that wrote one file per reduce partition per map task, which didn't scale well with high partition counts).</li>
+<li><strong>Shuffle service (optional but important):</strong> the files written by a map task can be served by an <strong>external shuffle service</strong> running independently of the executor process. This matters specifically for <strong>dynamic allocation</strong> — without it, if an executor that produced shuffle data is deallocated, its shuffle output becomes unavailable and must be recomputed; with it, shuffle files remain servable even after the producing executor is gone.</li>
+<li><strong>Reduce (read) side:</strong> each task in the downstream stage fetches the relevant portion of every upstream map task's output (the partition(s) assigned to it), over the network, from wherever those shuffle files live.</li>
+<li><strong>Aggregation/sort/merge on the reduce side:</strong> depending on the operation, the fetched data is merged, sorted, or aggregated — this is where <strong>spill</strong> occurs if the working set for a given reduce task exceeds its share of Execution memory, forcing partial results to disk mid-operation.</li>
+</ol>
+<p>The cost of a shuffle is therefore <strong>disk I/O (write + spill) + network I/O (fetch) + serialization overhead</strong> on top of whatever the actual computation does — which is why shuffles are consistently the most expensive thing in a Spark job relative to narrow transformations, which incur none of this.</p>
+<p><code>FetchFailedException</code> can occur when a downstream task cannot read shuffle data from an executor. That executor may have stopped, been preempted, or been removed by dynamic allocation while its shuffle files were still needed. Spark can recover by rerunning the upstream stage that created the missing shuffle output, up to <code>spark.stage.maxConsecutiveAttempts</code>. This can make a stage appear to run again or seem stuck. Check why executors are disappearing and whether shuffle data is protected by an external shuffle service or shuffle tracking.</p>
+<p><strong>A related internal detail worth knowing:</strong> sort-based shuffle has a <strong>bypass mode</strong> (<code>spark.shuffle.sort.bypassMergeThreshold</code>, default 200) — when the number of output (reduce-side) partitions is at or below this threshold, Spark skips the sort step on the write side entirely and just writes one file per partition directly, since sorting isn't worth the overhead at low partition counts. Do not infer any relationship between the default <code>spark.sql.shuffle.partitions</code> value (200) and the bypass threshold; they are separate settings with separate purposes.</p>
+<h2 id="6-narrow-vs-wide-transformations-revisited-through-a-shuffle-lens">6. Narrow vs Wide Transformations, Revisited Through a Shuffle Lens</h2>
+<ul>
+<li><strong>Narrow:</strong> each output partition depends on a known, limited set of input partitions (often exactly one) — no shuffle, can be pipelined within a single stage (<code>map</code>, <code>filter</code>, <code>union</code>).</li>
+<li><strong>Wide:</strong> output partitions can depend on data from many/all input partitions — requires a shuffle, creates a new stage boundary.</li>
+<li>A job's <strong>stage count</strong> is directly determined by how many wide transformations it contains — each shuffle ends one stage and begins the next. Minimizing unnecessary wide transformations (or replacing them with narrow-equivalent alternatives, like <code>reduceByKey</code>'s map-side pre-combine instead of <code>groupByKey</code>'s full shuffle-then-group) is one of the highest-leverage structural optimizations available, because it removes an entire category of cost rather than tuning around it.</li>
+</ul>
+<h2 id="7-repartition-vs-coalesce-not-interchangeable">7. Repartition vs Coalesce — Not Interchangeable</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>repartition(n)</code></th>
+<th><code>coalesce(n)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direction</td>
+<td>Can increase or decrease partition count</td>
+<td>Can only decrease partition count (increasing silently does nothing useful)</td>
+</tr>
+<tr>
+<td>Shuffle?</td>
+<td>Always triggers a <strong>full shuffle</strong></td>
+<td>Avoids a shuffle by <strong>combining existing partitions</strong> without redistributing all data</td>
+</tr>
+<tr>
+<td>Resulting balance</td>
+<td>Even distribution across the new partition count</td>
+<td>Uneven — simply merges adjacent partitions, so pre-existing imbalance carries through</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>Expensive (full shuffle)</td>
+<td>Cheap (no network shuffle, just local merging)</td>
+</tr>
+<tr>
+<td>Typical use</td>
+<td>Need genuinely redistributed, evenly-sized partitions, especially before a shuffle-heavy downstream step or before a skewed write</td>
+<td>Reducing partition count after a filter that dropped most rows, before writing output, when even distribution isn't critical</td>
+</tr>
+</tbody>
+</table></div>
+<p>A common mistake: using <code>coalesce()</code> to <em>increase</em> parallelism (it simply won't, since it can't split a partition further) or using <code>repartition()</code> purely to reduce output file count when <code>coalesce()</code> would have done the same job far more cheaply. The decision should be driven by whether even redistribution is actually required, not just by desired partition count. Note that DataFrame <code>coalesce</code> can preserve upstream imbalance, while AQE may further coalesce eligible post-shuffle partitions at runtime.</p>
+<p><code>repartition(n, col)</code> (hash-partitioning by specific column(s)) is distinct from plain <code>repartition(n)</code> (round-robin, §4) — it's used when subsequent operations need data co-located by that column (e.g., before a join, to pre-shuffle both sides consistently, or before a window function partitioned by the same key).</p>
+<p><strong>One more wrinkle:</strong> <code>coalesce(n, shuffle=True)</code> forces a shuffle even though <code>coalesce</code> avoids one by default — at that point it behaves like <code>repartition(n)</code> for the purpose of achieving a precise, rebalanced count, though there's rarely a reason to reach for this spelling over calling <code>repartition(n)</code> directly once a shuffle is already being paid for.</p>
+<p><strong>Checking actual partition count directly</strong> (rather than inferring it from configuration) is straightforward and worth knowing: <code>df.rdd.getNumPartitions()</code> — useful for confirming what a chain of operations actually produced, since defaults, AQE coalescing, and upstream shuffles can all make the real number diverge from what a config value alone would suggest.</p>
+<h2 id="8-adaptive-query-execution-and-partitioning">8. Adaptive Query Execution and Partitioning</h2>
+<p>AQE (<code>spark.sql.adaptive.enabled</code>, default <code>true</code> in modern Spark) directly addresses two of the biggest static-partitioning pain points:</p>
+<ul>
+<li><strong>Coalescing post-shuffle partitions automatically:</strong> rather than being stuck with a flat <code>spark.sql.shuffle.partitions=200</code> regardless of actual data size, AQE observes real post-shuffle partition sizes and merges small ones together, targeting a more sensible partition size (governed by <code>spark.sql.adaptive.coalescePartitions.enabled</code>, <code>spark.sql.adaptive.advisoryPartitionSizeInBytes</code>, default 64MB). This substantially reduces the need to hand-tune <code>shuffle.partitions</code> per job.</li>
+<li><strong>Splitting skewed partitions:</strong> detects a partition dramatically larger than its peers in a sort-merge join (<code>spark.sql.adaptive.skewJoin.enabled</code>) and splits it into smaller sub-partitions, processed and joined separately, then unioned — addressing the single most common partitioning-related performance failure without manual salting.</li>
+</ul>
+<p>AQE operates at <strong>shuffle (query stage) boundaries only</strong> — it re-plans the remainder of the query after a stage completes, using that stage's actual output statistics; it has no effect on the initial partitioning of a freshly-read source, which is still governed by the read-time logic in §3.</p>
+<h2 id="9-partitioning-on-write-and-the-small-file-problem">9. Partitioning on Write, and the Small-File Problem</h2>
+<p><code>df.write.partitionBy("col1", "col2").parquet(path)</code> physically lays data out into a directory structure (<code>col1=value1/col2=value2/...</code>), which is distinct from the in-memory/shuffle partitioning discussed above but closely related in practice:</p>
+<ul>
+<li><strong>Partition pruning on read:</strong> a query later filtering on the partitioned columns can skip reading entire directories outright, without even opening the files — one of the most effective read-side optimizations available, but only if the write-time partitioning actually matches common filter patterns on that table.</li>
+<li><strong>The small-file problem:</strong> if the DataFrame being written has many partitions (in the Spark/shuffle sense) relative to the number of distinct <code>partitionBy</code> values, each in-memory partition writes its own file per output directory — leading to many small files, which is expensive for downstream reads (file-open overhead, metadata overhead on systems like HDFS/S3) and for the catalog tracking them.</li>
+<li><strong>Standard mitigation:</strong> <code>repartition(n, "col1", "col2")</code> (matching the write-partitioning columns) immediately before the write, so that each output directory gets a controlled, reasonable number of files rather than one per original Spark partition. <code>coalesce()</code> can also reduce file count cheaply when even redistribution isn't required.</li>
+<li><strong>Over-partitioning on write</strong> (too many distinct partition column combinations, e.g., partitioning by a high-cardinality column like a raw timestamp or a user ID) produces an explosion of tiny partitions/files and metadata overhead — a frequent design mistake distinct from the in-memory shuffle-partition-count mistake, but caused by the same underlying "too many small pieces" failure mode.</li>
+</ul>
+<h2 id="10-data-skew-when-partitioning-breaks-down">10. Data Skew — When Partitioning Breaks Down</h2>
+<p>Skew is what happens when a chosen partitioning scheme (almost always hash-based) produces a few partitions dramatically larger than the rest, because the underlying key distribution is itself uneven:</p>
+<ul>
+<li><strong>Symptoms:</strong> a stage where the vast majority of tasks finish quickly and a handful run far longer (or spill/OOM) — visible directly in the Spark UI's per-task duration and shuffle-read-size distribution.</li>
+<li><strong>Common real-world causes:</strong> a dominant entity (one customer responsible for a huge share of transactions), a default/placeholder value (<code>0</code>, <code>-1</code>, empty string) used for "unknown," or — especially in joins — a heavily <code>null</code>-populated foreign key column, which collapses into a single oversized partition under naive hash partitioning even though those rows often shouldn't meaningfully match anything downstream.</li>
+<li><strong>Mitigations, roughly by effort:</strong>
+<ol>
+<li>Let AQE's skew-join handling manage it automatically where applicable (§8).</li>
+<li><strong>Salting:</strong> append a random suffix to the skewed key on one side, and explode the matching values on the other side across the same suffix range, spreading what was one hot partition across several.</li>
+<li><strong>Isolate and handle the hot key(s) separately</strong> — filter them out, process that subset differently (e.g., with a broadcast join if feasible), and union the results back with the non-skewed majority.</li>
+<li><strong>Pre-aggregate before the shuffle</strong>, where the use case allows it, reducing the absolute row count the skewed key carries into the shuffle even if the relative skew ratio is unchanged.</li>
+</ol>
+</li>
+<li>Skew is a <strong>data distribution problem</strong>, not a partition-<em>count</em> problem — increasing <code>spark.sql.shuffle.partitions</code> does nothing for a hash-partitioned hot key, since every row for that key still lands in the same single partition regardless of how many partitions exist in total.</li>
+</ul>
+<h2 id="11-bucketing-pre-partitioning-at-rest">11. Bucketing: Pre-Partitioning at Rest</h2>
+<p>Distinct from both in-memory partitioning and directory-based <code>partitionBy</code>, <strong>bucketing</strong> (<code>.bucketBy(n, "key").saveAsTable(...)</code>) pre-partitions data into a fixed number of hash buckets <strong>at write time</strong>, persisted as part of the table's physical layout:</p>
+<ul>
+<li>When two tables are bucketed identically (same key, same bucket count), Spark can join them <strong>without a shuffle at all</strong>, since matching keys are already guaranteed to reside in correspondingly-numbered files.</li>
+<li>The cost is paid once at write time rather than on every read/join — a strong fit for tables joined repeatedly across many downstream jobs, trading write-time cost for eliminating a recurring runtime cost.</li>
+<li>Unlike <code>partitionBy</code>, bucketing doesn't create a directory-per-value structure (avoiding the high-cardinality small-file explosion risk from §9) — it creates a fixed number of files per bucket, regardless of key cardinality.</li>
+<li>Two practical constraints worth knowing: bucketing is only fully supported via <code>saveAsTable</code> (a catalog-registered, typically Hive-compatible table) rather than a plain <code>.parquet(path)</code> write, since the bucketing metadata needs to be tracked somewhere; and the shuffle-free join optimization itself is gated by <code>spark.sql.sources.bucketing.enabled</code> (on by default), which must be true for Spark to actually recognize and exploit matching bucketing between two tables at join time.</li>
+</ul>
+<h2 id="12-dynamic-partition-pruning-dpp">12. Dynamic Partition Pruning (DPP)</h2>
+<p>A runtime optimization specifically for joining a <strong>partitioned</strong> (via <code>partitionBy</code> at write time) fact table against a filtered dimension table:</p>
+<ul>
+<li>If a dimension table is filtered (<code>WHERE region = 'EU'</code>) and then joined to a large fact table partitioned by that same column, DPP pushes the dimension-side filter into the fact table's <strong>partition pruning at runtime</strong>, reading only the fact table partitions that could possibly match rather than scanning the whole table.</li>
+<li>Controlled by <code>spark.sql.optimizer.dynamicPartitionPruning.enabled</code> (on by default in modern Spark); entirely dependent on the fact table actually being partitioned on the relevant join/filter column at the storage layer — it has no effect otherwise.</li>
+</ul>
+<h2 id="13-diagnosing-partitioningshuffle-problems">13. Diagnosing Partitioning/Shuffle Problems</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely Cause</th>
+<th>What to Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A handful of tasks run far longer than the rest in a shuffle stage</td>
+<td>Data skew on the shuffle/join key</td>
+<td>Per-task shuffle read size and duration in the Spark UI Stages tab</td>
+</tr>
+<tr>
+<td>Many tiny tasks, high scheduling overhead relative to actual work</td>
+<td>Too many partitions for the data size (over-partitioned)</td>
+<td>Partition count vs. total data size; consider <code>coalesce()</code> or lowering <code>shuffle.partitions</code></td>
+</tr>
+<tr>
+<td>A handful of very large tasks, spill or OOM in a shuffle stage</td>
+<td>Too few partitions for the data size (under-partitioned)</td>
+<td>Average/median partition size vs. the ~128MB-per-partition rule of thumb</td>
+</tr>
+<tr>
+<td>Output directory has thousands of tiny files</td>
+<td>Spark partition count far exceeds distinct <code>partitionBy</code> values at write time</td>
+<td><code>repartition()</code>/<code>coalesce()</code> on the write-partitioning columns immediately before <code>.write</code></td>
+</tr>
+<tr>
+<td>"No space left on device" during a shuffle-heavy stage</td>
+<td>Shuffle write/spill filling local disk, often skew-driven</td>
+<td><code>spark.local.dir</code> sizing, spill metrics, skewed partition sizes</td>
+</tr>
+<tr>
+<td>A read against a huge JDBC table is surprisingly slow and single-threaded</td>
+<td>No partitioning options specified for the JDBC read</td>
+<td><code>partitionColumn</code>/<code>lowerBound</code>/<code>upperBound</code>/<code>numPartitions</code> on the read</td>
+</tr>
+<tr>
+<td>Repeated joins against the same large tables are consistently expensive</td>
+<td>No bucketing; full shuffle cost paid every time</td>
+<td>Whether bucketing the frequently-joined tables on the shared key would help</td>
+</tr>
+<tr>
+<td>A stage appears to re-run or "hang" after seemingly completing</td>
+<td><code>FetchFailedException</code> from a lost executor (spot/preemptible termination, OOM kill, aggressive scale-down) forcing shuffle output recomputation</td>
+<td>Executor loss events in the Spark UI/logs; whether the external shuffle service is enabled; <code>spark.stage.maxConsecutiveAttempts</code></td>
+</tr>
+<tr>
+<td>A read stage shows exactly 1 task taking far longer than everything else, on a large single file</td>
+<td>The source file is unsplittable (e.g., gzip-compressed CSV/JSON) — the whole file is one partition by construction</td>
+<td>File format/compression (§3.1); whether converting to Parquet/ORC or a splittable codec (bzip2, LZO+index) is feasible</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-configuration-reference">14. Configuration Reference</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark.sql.shuffle.partitions</code></td>
+<td>200</td>
+<td>Post-shuffle partition count for joins/aggregations (static; AQE can override dynamically).</td>
+</tr>
+<tr>
+<td><code>spark.sql.files.maxPartitionBytes</code></td>
+<td>128MB</td>
+<td>Target size per partition when reading splittable files.</td>
+</tr>
+<tr>
+<td><code>spark.sql.files.openCostInBytes</code></td>
+<td>4MB</td>
+<td>Estimated per-file open overhead, used to pack many small files into fewer partitions on read.</td>
+</tr>
+<tr>
+<td><code>spark.sql.files.maxPartitionNum</code></td>
+<td>unset (Spark 3.5+)</td>
+<td>Suggested maximum number of file scan partitions; not a hard cap.</td>
+</tr>
+<tr>
+<td><code>spark.sql.files.minPartitionNum</code></td>
+<td>unset; falls back to <code>spark.sql.leafNodeDefaultParallelism</code></td>
+<td>Suggested minimum for file scan partitions; not a guaranteed floor.</td>
+</tr>
+<tr>
+<td><code>spark.default.parallelism</code></td>
+<td>cluster cores (or 2, whichever is larger; manager-dependent)</td>
+<td>Default partition count for many RDD operations when an explicit count is not supplied.</td>
+</tr>
+<tr>
+<td><code>spark.sql.adaptive.enabled</code></td>
+<td>true (modern Spark)</td>
+<td>Enables AQE, including dynamic partition coalescing and skew splitting.</td>
+</tr>
+<tr>
+<td><code>spark.sql.adaptive.coalescePartitions.enabled</code></td>
+<td>true (with AQE)</td>
+<td>Enables automatic merging of small post-shuffle partitions.</td>
+</tr>
+<tr>
+<td><code>spark.sql.adaptive.advisoryPartitionSizeInBytes</code></td>
+<td>64MB</td>
+<td>Target partition size AQE aims for when coalescing.</td>
+</tr>
+<tr>
+<td><code>spark.sql.adaptive.skewJoin.enabled</code></td>
+<td>true (with AQE)</td>
+<td>Enables automatic detection/splitting of skewed partitions in supported sort-merge and shuffled-hash joins (Spark 4.3 documentation).</td>
+</tr>
+<tr>
+<td><code>spark.sql.optimizer.dynamicPartitionPruning.enabled</code></td>
+<td>true (modern Spark)</td>
+<td>Enables DPP for partitioned fact-table joins against filtered dimensions.</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.service.enabled</code></td>
+<td>false</td>
+<td>Enables the external shuffle service, decoupling shuffle file availability from executor lifetime.</td>
+</tr>
+<tr>
+<td><code>spark.reducer.maxSizeInFlight</code></td>
+<td>48MB</td>
+<td>Max data size fetched simultaneously per reduce task during shuffle read, per connection.</td>
+</tr>
+<tr>
+<td><code>spark.shuffle.sort.bypassMergeThreshold</code></td>
+<td>200</td>
+<td>Reduce-side partition count at/below which shuffle write skips sorting entirely.</td>
+</tr>
+<tr>
+<td><code>spark.stage.maxConsecutiveAttempts</code></td>
+<td>4</td>
+<td>Retry limit for a stage before the job fails outright after repeated shuffle fetch failures.</td>
+</tr>
+<tr>
+<td><code>spark.sql.sources.bucketing.enabled</code></td>
+<td>true</td>
+<td>Gates whether Spark recognizes and exploits matching bucketing between two tables for shuffle-free joins.</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="02-RDDs-DataFrames-Datasets.html"><small>← Previous guide</small><strong>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</strong></a><a class="next" href="04-Joins.html"><small>Next guide →</small><strong>Apache Spark Joins: Semantics, Physical Plans, and Tuning</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

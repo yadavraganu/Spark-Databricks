@@ -1,0 +1,6 @@
+order_id,customer_id,order_ts,amount,status
+o-1001,c-01,2026-12-01 09:15:00,120.50,complete
+o-1002,c-02,2026-12-01 09:20:00,not-a-number,paid
+o-1003,,2026-12-01 09:25:00,75.00,new
+o-1004,c-04,2026-12-01 09:30:00,19.99,paid
+o-1005,c-05,not-a-timestamp,30.00,new

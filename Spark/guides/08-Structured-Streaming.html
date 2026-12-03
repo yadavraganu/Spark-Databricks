@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Apache Spark Structured Streaming: Programming, State, Recovery, and Production — Apache Spark technical guide" name="description"/>
+<title>Apache Spark Structured Streaming: Programming, State, Recovery, and Production | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a aria-current="page" class="active" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="08-apache-spark-structured-streaming-programming-state-recovery-and-production">Apache Spark Structured Streaming: Programming, State, Recovery, and Production</h1><blockquote>
+<p><strong>Related guides:</strong> <a href="02-RDDs-DataFrames-Datasets.html">Data APIs</a>, <a href="04-Joins.html">joins</a>, <a href="03-Partitioning-Shuffling.html">partitioning</a>, <a href="09-Fault-Tolerance.html">fault tolerance</a>, <a href="05-Memory-Management.html">memory</a>, <a href="11-Debugging-Monitoring.html">monitoring</a>.</p>
+</blockquote>
+<h2 id="1-batch-vs-streaming-and-where-structured-streaming-sits">1. Batch vs. Streaming — and Where Structured Streaming Sits</h2>
+<p><strong>Batch processing</strong> handles data in large, finite groups collected before processing begins and run on a schedule (nightly payroll, monthly billing, end-of-day reports, warehouse ETL). <strong>Stream processing</strong> handles data continuously as it is generated — record-by-record or in small micro-batches — for use cases needing immediate insight (fraud detection, sensor monitoring, brand-sentiment feeds).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Batch</th>
+<th>Stream</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data flow</td>
+<td>Finite, collected-then-processed</td>
+<td>Unbounded, processed as generated</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Minutes to hours</td>
+<td>Milliseconds to seconds (engine- and design-dependent)</td>
+</tr>
+<tr>
+<td>Data size</td>
+<td>Known and finite</td>
+<td>Unknown and continuous</td>
+</tr>
+<tr>
+<td>Execution</td>
+<td>Single scheduled run with a start and an end</td>
+<td>Long-running; no defined end</td>
+</tr>
+<tr>
+<td>Primary use</td>
+<td>Historical analysis, reports, non-urgent work</td>
+<td>Real-time analytics, alerting, immediate decisions</td>
+</tr>
+<tr>
+<td>Failure model</td>
+<td>Re-run the job</td>
+<td>Must recover <em>mid-flight</em> without loss or duplication</td>
+</tr>
+<tr>
+<td>State</td>
+<td>Usually none between runs</td>
+<td>Often needs durable state across events</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The key design idea of Structured Streaming</strong> is that these two worlds share one API. You write a DataFrame query as if the input were a static table; Spark runs it <strong>incrementally</strong> as new rows arrive. The same <code>select</code>/<code>filter</code>/<code>groupBy</code>/<code>join</code> code works for both, which is why batch and streaming skills transfer, and why "incremental batch" (run the streaming query on a schedule and stop) is a first-class pattern (see §4 and §12).</p>
+<p><strong>Engine modes in Structured Streaming:</strong></p>
+<ul>
+<li><strong>Micro-batch (default):</strong> the engine repeatedly plans and runs a small batch job over new data. Latency ranges from sub-second to many seconds depending on trigger, source, state, sink, cluster, and workload. Exactly-once <em>processing</em> can be achieved for supported replayable sources and compatible/idempotent sinks; this is not a blanket end-to-end guarantee for every connector.</li>
+<li><strong>Continuous processing (legacy experimental mode):</strong> a separate low-latency mode introduced in Spark 2.3, with a restricted operator set and at-least-once guarantees. Do not confuse it with Real-time Mode.</li>
+<li><strong>Real-time Mode (Spark 4.1+):</strong> a low-latency execution mode using long-running tasks and pipelined execution. Spark 4.3 expands supported stateful operations; see §4.5. It has different operational constraints and does not support every Structured Streaming operator.</li>
+</ul>
+<blockquote>
+<p><strong>A note on history.</strong> The legacy <strong>DStream</strong> API (<code>spark.streaming</code>) is a separate, older, RDD-based micro-batching library and is not recommended for new work. Several widely-quoted details (e.g., <code>spark.streaming.backpressure.enabled</code>, receiver-based sources, <code>StreamingContext.stop(gracefully)</code>) belong to DStreams, <strong>not</strong> to Structured Streaming. Be careful when reading older material.</p>
+</blockquote>
+<h2 id="2-the-programming-model-and-execution-engine">2. The Programming Model and Execution Engine</h2>
+<h3 id="21-the-unbounded-table-model">2.1 The "unbounded table" model</h3>
+<p>Treat the input stream as a table that is <strong>continuously appended</strong>. A query over that table produces a <strong>result table</strong> that is updated as rows arrive. What actually leaves the engine to the sink on each trigger depends on the <strong>output mode</strong> (§4).</p>
+<pre><code>Input stream            Unbounded Input Table          Query (DataFrame ops)        Result Table          Sink
+ (Kafka, files)   ──►   rows appended over time   ──►  select / agg / join   ──►   (conceptual)   ──►  per output mode
+</code></pre>
+<h3 id="22-a-minimal-but-realistic-query">2.2 A minimal but realistic query</h3>
+<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+from pyspark.sql.types import StructType, StructField, StringType, DoubleType, TimestampType
+
+schema = StructType([
+    StructField("sensor_id", StringType()),
+    StructField("temperature", DoubleType()),
+    StructField("event_time", TimestampType()),
+])
+
+raw = (spark.readStream
+    .format("kafka")
+    .option("kafka.bootstrap.servers", "broker:9092")
+    .option("subscribe", "sensor-events")
+    .option("startingOffsets", "latest")        # only used on the FIRST start of a query
+    .option("maxOffsetsPerTrigger", 500_000)    # caps batch size (rate limiting)
+    .option("failOnDataLoss", "true")
+    .load())
+
+events = (raw
+    .select(F.from_json(F.col("value").cast("string"), schema).alias("e"))
+    .select("e.*"))
+
+avg_temp = (events
+    .withWatermark("event_time", "10 minutes")
+    .groupBy(F.window("event_time", "5 minutes"), "sensor_id")
+    .agg(F.avg("temperature").alias("avg_temp"), F.count("*").alias("n")))
+
+query = (avg_temp.writeStream
+    .outputMode("append")                       # window emitted once the watermark passes it
+    .format("parquet")                          # built-in file sink uses a metadata log; verify filesystem/committer assumptions
+    .option("path", "s3://lake/tables/sensor_5m")
+    .option("checkpointLocation", "s3://lake/chk/sensor_5m")   # unique per query, durable storage
+    .trigger(processingTime="30 seconds")
+    .start())
+
+query.awaitTermination()
+</code></pre>
+<p>Nothing runs until <code>.start()</code>. Calling <code>.show()</code>, <code>.count()</code>, or <code>.collect()</code> on a streaming DataFrame raises <code>AnalysisException: Queries with streaming sources must be executed with writeStream.start()</code> — a streaming DataFrame has no finite result to materialize.</p>
+<h3 id="23-how-the-engine-runs-a-micro-batch">2.3 How the engine runs a micro-batch</h3>
+<p>Internally, <code>MicroBatchExecution</code> loops:</p>
+<ol>
+<li><strong>Determine the batch's offset range</strong> — ask each source for its latest available offsets (bounded by rate limits such as <code>maxOffsetsPerTrigger</code>).</li>
+<li><strong>Write the planned offsets to the checkpoint's offset log</strong> (a write-ahead log) <em>before</em> processing anything.</li>
+<li><strong>Build an incremental plan</strong> — the logical plan is rewritten for this batch's data (<code>IncrementalExecution</code>), replacing streaming relations with the batch's slice and inserting state-aware physical operators where needed.</li>
+<li><strong>Run the batch</strong> like any Spark job — Catalyst optimization, shuffles, tasks — reading state from the <strong>last committed state-store version</strong> and writing the next one. Versions advance only when a batch succeeds, which is exactly what makes a replayed batch safe: it re-reads the same prior version and overwrites any partial attempt.</li>
+<li><strong>Commit to the sink</strong> for batch id <em>N</em>.</li>
+<li><strong>Write the commit log entry</strong> for batch <em>N</em>. Only now is the batch "done."</li>
+</ol>
+<p>Because it is an ordinary Spark job per batch, everything from the other guides applies: partitioning, shuffles, join strategies, memory, executor sizing. What streaming adds is <strong>state</strong>, <strong>time</strong>, and <strong>the recovery protocol</strong>.</p>
+<p><strong>You can see the streaming-specific operators in <code>explain()</code>:</strong> <code>StateStoreRestore</code>/<code>StateStoreSave</code> (streaming aggregation), <code>StreamingDeduplicate</code>, <code>StreamingSymmetricHashJoin</code> (stream-stream join), <code>EventTimeWatermark</code>, <code>FlatMapGroupsWithState</code>. Their presence tells you the query is stateful and will carry state in the checkpoint.</p>
+<h3 id="24-what-catalyst-does-and-doesnt-do-for-streaming">2.4 What Catalyst does and doesn't do for streaming</h3>
+<ul>
+<li>Logical optimizations (predicate pushdown, column pruning, constant folding) apply normally — push filters and projections <em>before</em> stateful operators to shrink state.</li>
+<li><strong>AQE for streaming is version- and workload-dependent.</strong> Spark 4.1+ supports AQE for <strong>stateless Structured Streaming</strong> workloads through <code>spark.sql.adaptive.streaming.stateless.enabled</code> (enabled by default in current releases). Do not extrapolate this to stateful micro-batch operators: state partitioning and checkpoint compatibility still constrain changes. Real-time Mode does not support AQE as of Spark 4.3. The DataFrame passed to <code>foreachBatch</code> is a batch DataFrame and may use batch AQE according to the session settings and platform/runtime.</li>
+<li><code>spark.sql.shuffle.partitions</code> also fixes the <strong>number of state partitions</strong> for stateful operators (§7.5, §11) — an important operational constraint.</li>
+</ul>
+<h3 id="25-unsupported-operations">2.5 Unsupported operations</h3>
+<p>Some DataFrame operations make no sense on unbounded data and are rejected with an <code>AnalysisException</code> ("operation XYZ is not supported with streaming DataFrames/Datasets"):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Why / what to use instead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>limit()</code>, <code>take(n)</code></td>
+<td>No finite "first N rows" of an unbounded stream</td>
+</tr>
+<tr>
+<td><code>distinct()</code></td>
+<td>Needs all history; use <code>dropDuplicates</code> (ideally with a watermark)</td>
+</tr>
+<tr>
+<td>Sorting</td>
+<td>Allowed <strong>only after an aggregation and only in Complete mode</strong></td>
+</tr>
+<tr>
+<td>Several chained stateful operations in Update/Complete mode</td>
+<td>See §7.2 for the Append-mode support and workaround</td>
+</tr>
+<tr>
+<td>Some outer joins</td>
+<td>See the support matrix in §8</td>
+</tr>
+<tr>
+<td><code>count()</code>, <code>show()</code>, <code>collect()</code>, <code>foreach()</code> (actions)</td>
+<td>They execute immediately; use <code>groupBy().count()</code> for a running count, the console sink for inspection, and <code>writeStream.foreach(...)</code> for row-level output</td>
+</tr>
+</tbody>
+</table></div>
+<p>A subtle one: registering a streaming DataFrame as a temp view and running SQL on it is fine, but Spark can <strong>inject stateful operators while interpreting SQL</strong>, so check <code>explain()</code> for state operators after writing SQL against a streaming view.</p>
+<h2 id="3-sources-and-sinks">3. Sources and Sinks</h2>
+<h3 id="31-built-in-sources">3.1 Built-in sources</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Replayable / fault-tolerant</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kafka</strong></td>
+<td>Yes</td>
+<td>The standard production source. Offsets tracked in the Spark checkpoint (not committed to Kafka consumer groups by default).</td>
+</tr>
+<tr>
+<td><strong>File</strong> (Parquet/ORC/JSON/CSV/text)</td>
+<td>Yes</td>
+<td>Watches a directory for new files; requires an explicit schema by default. Files must appear atomically (write elsewhere, then move/rename in).</td>
+</tr>
+<tr>
+<td><strong>Rate</strong> (<code>rate</code>) / <strong>rate per micro-batch</strong> (<code>rate-micro-batch</code>)</td>
+<td>Yes</td>
+<td>Synthetic data for tests and benchmarks; <code>rate-micro-batch</code> emits a fixed row count per batch regardless of trigger timing or lag, so it is better for reproducible tests.</td>
+</tr>
+<tr>
+<td><strong>Socket</strong></td>
+<td><strong>No</strong></td>
+<td>Demos only; not fault-tolerant.</td>
+</tr>
+<tr>
+<td>Table sources (Delta/Iceberg/Hudi, <code>readStream.table</code>)</td>
+<td>Yes</td>
+<td>Table formats provide their own incremental read semantics. Connector-specific.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Kafka source essentials</strong></p>
+<ul>
+<li>Output columns: <code>key</code>, <code>value</code> (both binary), <code>topic</code>, <code>partition</code>, <code>offset</code>, <code>timestamp</code>, <code>timestampType</code>. <strong><code>timestamp</code> is Kafka's record timestamp, not necessarily your event time</strong> — parse event time from the payload when correctness depends on it.</li>
+<li><code>startingOffsets</code> (<code>earliest</code> / <code>latest</code> / JSON per-partition) applies <strong>only to a brand-new query</strong>. After restart, the checkpoint's offsets win.</li>
+<li><code>maxOffsetsPerTrigger</code> rate-limits each batch (split proportionally across partitions) — essential to avoid a gigantic first batch when starting from <code>earliest</code>.</li>
+<li><code>minOffsetsPerTrigger</code> with <code>maxTriggerDelay</code> (3.2+) does the opposite: wait until enough data has accumulated (or the delay expires) before launching a batch, avoiding swarms of tiny batches on low-volume topics.</li>
+<li><strong>Offsets live in Spark's checkpoint, not in Kafka consumer-group commits by default</strong>, so consumer-group lag dashboards will not reflect Spark's real progress. Compute lag from the progress report (<code>latestOffset</code> vs <code>endOffset</code>) instead.</li>
+<li>Payloads arrive as bytes: parse with <code>from_json</code> (explicit schema required), or <code>from_avro</code>/<code>to_avro</code> via the Avro module; schema-registry integration is connector/platform specific. Route unparseable records to a dead-letter path instead of letting them fail the query.</li>
+<li><code>minPartitions</code> asks Spark to split Kafka partitions into more Spark partitions for higher read parallelism than the Kafka partition count.</li>
+<li><code>failOnDataLoss</code> (default <code>true</code>): if offsets the query needs have been deleted by Kafka retention (e.g., the query was down longer than retention), fail loudly. Setting <code>false</code> silently skips the gap — a deliberate, risky choice.</li>
+<li><code>startingTimestamp</code>/<code>endingOffsets</code> support time-based starts and bounded (batch) reads.</li>
+<li>Sources can be <strong>cleanly rate-limited by <code>maxOffsetsPerTrigger</code> / <code>maxFilesPerTrigger</code></strong>; there is no DStream-style automatic backpressure.</li>
+</ul>
+<p><strong>File source essentials:</strong></p>
+<ul>
+<li>Files are processed in order of modification time (<code>latestFirst</code> reverses this, useful for big backlogs).</li>
+<li><code>maxFilesPerTrigger</code> bounds batch size — <strong>the default is no limit</strong>, so set it explicitly if a backlog could produce a huge first batch. (A default of 1000 belongs to some table-format sources such as Delta, not the built-in file source.)</li>
+<li><code>maxFileAge</code> (default 1 week, measured against the newest file's timestamp) ignores older files after the first batch; <code>fileNameOnly</code> compares files by name instead of full path.</li>
+<li><code>cleanSource</code> (<code>archive</code>/<code>delete</code>, 3.0+) cleans up processed files, at the cost of per-batch overhead; the source path must not be shared with other queries or overlap a sink's output directory.</li>
+<li>The set of seen files is tracked in the checkpoint. Globs are supported, but <strong>not multiple comma-separated paths</strong>.</li>
+<li>Partition discovery (<code>key=value</code> directories) happens at start; the partition scheme must stay static — adding <code>year=2016</code> next to <code>year=2015</code> is fine, introducing a new partition column is not.</li>
+<li>Directory listing on very large object-store prefixes becomes a latency and cost factor.</li>
+</ul>
+<h3 id="32-built-in-sinks-and-what-they-guarantee">3.2 Built-in sinks and what they guarantee</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Sink</th>
+<th>Output modes</th>
+<th>Fault-tolerance</th>
+<th>Delivery guarantee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>File</strong> (Parquet/ORC/JSON/CSV/text)</td>
+<td>Append</td>
+<td>Yes</td>
+<td><strong>Exactly-once</strong> — a <code>_spark_metadata</code> manifest log records committed files per batch; readers using Spark honor it</td>
+</tr>
+<tr>
+<td><strong>Kafka</strong></td>
+<td>Append, Update, Complete</td>
+<td>Yes</td>
+<td><strong>At-least-once</strong> — Spark's Kafka sink does not use Kafka transactions; replays can produce duplicate records</td>
+</tr>
+<tr>
+<td><strong>foreach</strong></td>
+<td>All</td>
+<td>Depends on implementation</td>
+<td>At-least-once; dedupe using <code>(partitionId, epochId)</code> supplied to <code>open()</code></td>
+</tr>
+<tr>
+<td><strong>foreachBatch</strong></td>
+<td>All (modes pass through)</td>
+<td>Depends on implementation</td>
+<td>At-least-once by default; <strong>exactly-once if the write is idempotent keyed on <code>batch_id</code></strong> or goes to a transactional table</td>
+</tr>
+<tr>
+<td><strong>Table formats</strong> (Delta, Iceberg, Hudi)</td>
+<td>Typically Append (Update/Complete via <code>foreachBatch</code>/merge)</td>
+<td>Yes</td>
+<td>Idempotent/transactional commits — typically exactly-once</td>
+</tr>
+<tr>
+<td><strong>Console</strong></td>
+<td>All</td>
+<td>No</td>
+<td>Debugging</td>
+</tr>
+<tr>
+<td><strong>Memory</strong></td>
+<td>Append, Complete</td>
+<td>No (driver memory)</td>
+<td>Debugging/tests</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>Reading a file-sink output directory with a non-Spark tool</strong> (plain <code>ls</code>, another engine) can show files from batches that were later replayed or aborted, because only the <code>_spark_metadata</code> log is authoritative. Read via Spark (or a table format) when exactness matters.</p>
+</blockquote>
+<h3 id="33-foreachbatch-the-escape-hatch-for-everything-else">3.3 <code>foreachBatch</code> — the escape hatch for everything else</h3>
+<p><code>foreachBatch(func)</code> hands you each micro-batch as an ordinary <strong>batch DataFrame</strong> plus the <strong>batch id</strong>. It unlocks batch-only writers (JDBC, MERGE/upsert), multiple sinks per batch, and batch-style post-processing (including AQE).</p>
+<pre data-language="python"><code class="language-python">def upsert_to_target(batch_df, batch_id):
+    # batch_df is a normal DataFrame; dedupe within the batch before MERGE
+    latest = (batch_df
+        .withColumn("rn", F.row_number().over(
+            Window.partitionBy("id").orderBy(F.col("event_time").desc())))
+        .filter("rn = 1").drop("rn"))
+    latest.createOrReplaceTempView("updates")
+    latest.sparkSession.sql("""
+        MERGE INTO silver.customers t
+        USING updates u ON t.id = u.id
+        WHEN MATCHED THEN UPDATE SET *
+        WHEN NOT MATCHED THEN INSERT *
+    """)
+
+(stream.writeStream
+    .foreachBatch(upsert_to_target)
+    .option("checkpointLocation", "s3://lake/chk/customers_upsert")
+    .start())
+</code></pre>
+<p>An upsert keyed on a natural key is <strong>idempotent</strong>, so replaying a batch after a crash converges to the same table state. For append-only targets without a native idempotent commit, record <code>batch_id</code> in the target (or a side table) and skip batches already applied.</p>
+<p><strong>Caveats</strong></p>
+<ul>
+<li>If a batch writes to <strong>several targets</strong>, there is no atomicity across them: a crash after the first write replays the whole batch, so <em>every</em> write must be independently idempotent.</li>
+<li>Cache the batch DataFrame (<code>batch_df.persist()</code> / <code>unpersist()</code>) if you write it more than once, otherwise each write recomputes the micro-batch from the source.</li>
+<li><code>foreach</code> (row-level) takes an object with <code>open(partition_id, epoch_id)</code>, <code>process(row)</code>, and <code>close(error)</code> methods; <code>open</code> may return <code>False</code> to skip a partition/epoch already written, which is how you dedupe on replay.</li>
+</ul>
+<h2 id="4-output-modes-and-triggers">4. Output Modes and Triggers</h2>
+<h3 id="41-output-modes-what-is-written-each-trigger">4.1 Output modes — <em>what</em> is written each trigger</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>What is emitted</th>
+<th>Valid for</th>
+<th>State/cleanup implications</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Append</strong></td>
+<td>Only <strong>new rows</strong> that will never change</td>
+<td>Stateless queries; aggregations <strong>with a watermark</strong> (a window is emitted once the watermark passes it); stream-stream joins; dedup</td>
+<td>State cleaned as the watermark advances</td>
+</tr>
+<tr>
+<td><strong>Update</strong></td>
+<td>Only rows that <strong>changed</strong> since the last trigger</td>
+<td>Aggregations (with or without watermark); behaves like Append for stateless queries</td>
+<td>With a watermark, old state is cleaned; without one, state grows</td>
+</tr>
+<tr>
+<td><strong>Complete</strong></td>
+<td>The <strong>entire</strong> result table every trigger</td>
+<td><strong>Aggregations only</strong></td>
+<td><strong>Entire result retained forever; watermark cannot reclaim state</strong> — only safe for small, bounded key spaces</td>
+</tr>
+</tbody>
+</table></div>
+<p>Consequences worth internalizing:</p>
+<ul>
+<li><strong>Windowed aggregation in Append mode produces no output for a window until the watermark passes the window's end.</strong> A 5-minute window with a 10-minute watermark delay emits ≥15 minutes after the window start in the best case. This delay is not a bug — it is the price of "never emit a row that might change."</li>
+<li><strong>Update mode</strong> gives low-latency, repeatedly revised results — the sink must handle updates (e.g., upsert), which excludes the file sink.</li>
+<li>Not every operation is allowed in every mode; the analyzer rejects invalid combinations at <code>start()</code> time.</li>
+<li><strong>Append is the default mode</strong> when none is specified.</li>
+</ul>
+<p><strong>Compatibility matrix</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Query type</th>
+<th>Supported modes</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aggregation on event time <strong>with watermark</strong></td>
+<td>Append, Update, Complete</td>
+<td>Append waits for the watermark to pass; Complete never drops state</td>
+</tr>
+<tr>
+<td>Other aggregations (no watermark)</td>
+<td>Update, Complete</td>
+<td>Append unsupported (aggregates can change); state is never dropped</td>
+</tr>
+<tr>
+<td><code>mapGroupsWithState</code></td>
+<td>Update</td>
+<td>Aggregations not allowed in the same query</td>
+</tr>
+<tr>
+<td><code>flatMapGroupsWithState</code></td>
+<td>Append or Update (per operation mode)</td>
+<td>Aggregations allowed after it only in Append operation mode</td>
+</tr>
+<tr>
+<td>Joins (stream-stream)</td>
+<td>Append</td>
+<td>Update and Complete unsupported</td>
+</tr>
+<tr>
+<td>Session-window aggregation</td>
+<td>Append, Complete (not Update)</td>
+<td>See §5.3</td>
+</tr>
+<tr>
+<td>Other (stateless) queries</td>
+<td>Append, Update</td>
+<td>Complete unsupported (would require keeping all unaggregated data)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="42-triggers-when-a-micro-batch-runs">4.2 Triggers — <em>when</em> a micro-batch runs</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Trigger</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Default (unspecified)</td>
+<td>Start the next micro-batch as soon as the previous one finishes (if data available) — lowest latency, highest overhead</td>
+</tr>
+<tr>
+<td><code>processingTime="30 seconds"</code></td>
+<td>Fixed interval. If a batch overruns the interval, the next starts immediately after; if there is no data, no real work is done</td>
+</tr>
+<tr>
+<td><code>once=True</code></td>
+<td><strong>Deprecated</strong> — one batch, then stop; processes everything in a single batch (can overload memory)</td>
+</tr>
+<tr>
+<td><strong><code>availableNow=True</code></strong> (3.3+)</td>
+<td>Process <strong>all data available now</strong>, possibly across <em>multiple</em> batches honoring rate limits (<code>maxOffsetsPerTrigger</code>, <code>maxFilesPerTrigger</code>), then stop. The modern replacement for <code>once</code></td>
+</tr>
+<tr>
+<td><code>continuous="1 second"</code></td>
+<td><strong>Experimental</strong> continuous processing; the interval is the <em>checkpoint</em> interval, not a batch interval</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>availableNow</code> is the foundation of <strong>incremental batch</strong>: run a streaming query on a schedule (e.g., hourly) with a persistent checkpoint, process only what's new, and shut down — batch economics with streaming semantics and exactly-once progress tracking.</p>
+<h3 id="43-continuous-processing-mode-experimental">4.3 Continuous processing mode (experimental)</h3>
+<ul>
+<li>Delivers ~1 ms latency by running <strong>long-lived tasks</strong> that process records as they arrive, instead of planning a job per batch.</li>
+<li><strong>At-least-once only</strong>, a narrower set of sources/sinks (e.g., Kafka, rate source in; Kafka, console, memory out) and operations (map-like projections/selections; no aggregations, joins, or stateful operators).</li>
+<li>Requires enough cores to hold all long-running tasks simultaneously.</li>
+<li>Treat it as specialized; most workloads that need "faster than a second" are better served by tuning micro-batch first, or by a record-at-a-time engine if sub-100 ms is a hard requirement.</li>
+</ul>
+<h3 id="44-empty-batches-and-watermark-progress">4.4 Empty batches and watermark progress</h3>
+<p>With <code>spark.sql.streaming.noDataMicroBatches.enabled=true</code> (default), the engine runs an extra batch <strong>even when no new data arrived</strong> if the watermark advanced and some stateful operator needs to emit/clean state. This is why windows can finally close after the last events arrived. Disabling it saves resources but can leave results stuck until more data arrives.</p>
+<h3 id="45-real-time-mode-rtm-spark-41">4.5 Real-time Mode (RTM): Spark 4.1+</h3>
+<p>Real-time Mode is distinct from the older experimental Continuous Processing mode. It uses long-running tasks and a pipelined streaming shuffle to reduce scheduling and micro-batch overhead. A query opts in with a real-time trigger, for example:</p>
+<pre data-language="python"><code class="language-python">query = (events.writeStream
+    .format("console")
+    .outputMode("update")  # required by Real-time Mode
+    .option("truncate", "false")
+    .option("checkpointLocation", "/checkpoints/realtime-demo")
+    .trigger(realTime="5 minutes")  # checkpoint/commit interval, not a latency promise
+    .start())
+</code></pre>
+<div class="teaching-breakdown"><p>Spark 4.3 Real-time Mode has a smaller support list than micro-batch streaming. It supports stateless operations and a limited set of stateful operations.</p><ul><li>Supported stateful operations include streaming aggregations, <code>dropDuplicates</code>, and the JVM <code>transformWithState</code> API. The PySpark <code>transformWithState</code> API is not supported in this mode.</li><li>Unsupported operations include stream-stream joins, <code>flatMapGroupsWithState</code>, <code><code>dropDuplicates</code>WithinWatermark</code>, and distinct aggregates.</li><li>The documented source is Kafka. Supported sinks include Kafka, foreach/<code>ForeachWriter</code>, console, and memory. <code>foreachBatch</code> is not supported.</li><li>Real-time Mode requires <code>outputMode("update")</code>. Check the support matrix for your exact Spark version before choosing it.</li></ul><p>The mode name does not mean every streaming query will run faster or be supported. Confirm the source, operators, language API, sink, and output mode before you use it.</p></div>
+<p>Operational constraints and trade-offs:</p>
+<ul>
+<li>Tasks are long-running; plan executor cores for all simultaneously-running source-reader and downstream state/shuffle tasks. Spark schedules one long-running task per input partition; for Kafka this is tied to the topic-partition assignment. Stateful/pipelined-shuffle queries also need consumer-stage task slots at the same time, so size cluster cores for the full concurrent pipeline rather than only the source partition count. Under-provisioned slots can prevent the query from using its intended concurrency.</li>
+<li>The trigger interval acts primarily as a checkpoint/commit cadence and a recovery boundary; it is <strong>not</strong> an SLA guarantee that every record will be visible within that duration.</li>
+<li>A query holds resources continuously. Benchmark end-to-end source-to-supported-sink latency and throughput under realistic load; one RTM query per cluster is a conservative operational starting point, not a hard engine rule.</li>
+<li>AQE is not supported in RTM as of Spark 4.3. The operator support matrix and API language coverage are version-specific.</li>
+<li>Exactly-once state processing by the engine does <strong>not</strong> make an arbitrary external sink exactly-once. Kafka output remains at-least-once; design idempotent writes or transactional deduplication downstream.</li>
+</ul>
+<p>Use RTM only when measured latency requirements justify its resource and operational trade-offs. Micro-batch remains the general default for broad operator support and simpler capacity planning.</p>
+<h2 id="5-time-semantics-latencythroughput-and-windowing">5. Time Semantics, Latency/Throughput, and Windowing</h2>
+<h3 id="51-event-time-vs-processing-time">5.1 Event time vs. processing time</h3>
+<p><strong>Event time</strong> is when the event actually occurred at its source — a timestamp embedded in the record (a car sensor reads 10:00:05). It is independent of arrival. <strong>Processing time</strong> is when the system receives or processes the record by its own clock (that same reading reaches the system at 10:00:30 after network delay).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Event time</th>
+<th>Processing time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source of time</td>
+<td>Timestamp embedded in the record</td>
+<td>System clock at processing</td>
+</tr>
+<tr>
+<td>Determinism</td>
+<td>Deterministic — same result regardless of arrival order</td>
+<td>Non-deterministic — varies with delays/failures</td>
+</tr>
+<tr>
+<td>Accuracy</td>
+<td>High — reflects the true event sequence</td>
+<td>Lower — sensitive to latency and reordering</td>
+</tr>
+<tr>
+<td>Complexity</td>
+<td>Higher — must handle late/out-of-order data (watermarks)</td>
+<td>Low — trivial to implement</td>
+</tr>
+<tr>
+<td>Typical use</td>
+<td>Time-series analytics, financial, fraud</td>
+<td>Simple real-time alerting, rough monitoring</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is also <strong>ingestion time</strong> — the time the record enters the pipeline (e.g., Kafka's record timestamp). It is monotone per partition and easy to obtain, but it still isn't the true event time.</p>
+<p><strong>Why this matters beyond accuracy:</strong> processing-time results are <strong>not reproducible</strong> — a replay after failure would assign events to different windows. Event-time results are what make replay-based recovery (§9–10) produce the same answer.</p>
+<blockquote>
+<p>In Spark, <code>current_timestamp()</code> in a streaming query is a processing-time value and a <strong>non-deterministic</strong> expression; using it to derive grouping keys, window assignment, or dedup keys makes replays diverge. Derive time from the data.</p>
+</blockquote>
+<h3 id="52-latency-vs-throughput">5.2 Latency vs. throughput</h3>
+<p><strong>Latency</strong> — delay between an event being generated and its result being produced (ms–s). <strong>Throughput</strong> — volume processed per unit time (records/s or MB/s). They trade off: batching more records per micro-batch amortizes per-batch overhead (planning, offset-log writes, shuffle setup), raising throughput but also raising the latency of each individual record.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Lever</th>
+<th>Lower latency</th>
+<th>Higher throughput</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trigger interval</td>
+<td>Shorter</td>
+<td>Longer</td>
+</tr>
+<tr>
+<td>Batch size cap (<code>maxOffsetsPerTrigger</code>)</td>
+<td>Smaller (bounded work per batch)</td>
+<td>Larger</td>
+</tr>
+<tr>
+<td>Shuffle partitions</td>
+<td>Fewer (less per-batch overhead)</td>
+<td>Enough to use all cores</td>
+</tr>
+<tr>
+<td>Watermark delay (event-time results)</td>
+<td>Shorter (earlier emission, more drops)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Engine mode</td>
+<td>Continuous processing</td>
+<td>Micro-batch</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every micro-batch has <strong>fixed overhead</strong> — hundreds of milliseconds is common, higher on object-store checkpoints — which sets a latency floor for the micro-batch engine regardless of data volume.</p>
+<h3 id="53-windowing">5.3 Windowing</h3>
+<p>An aggregation over an unbounded stream needs finite groups. <strong>Windows</strong> are those groups, defined on event time.</p>
+<ul>
+<li><strong>Tumbling</strong> — fixed-size, non-overlapping (hourly sales blocks).</li>
+<li><strong>Sliding (hopping)</strong> — fixed-size, overlapping, advancing by a slide interval (5-minute average every minute). One event belongs to <em>size/slide</em> windows, multiplying state and output.</li>
+<li><strong>Session</strong> — dynamic windows that start with activity and close after a <strong>gap of inactivity</strong> (30 minutes with no clicks). Useful for user behavior.</li>
+</ul>
+<pre data-language="python"><code class="language-python"># Tumbling: 5-minute windows
+events.groupBy(F.window("event_time", "5 minutes"), "sensor_id").count()
+
+# Sliding: 10-minute windows, sliding every 5 minutes
+events.groupBy(F.window("event_time", "10 minutes", "5 minutes"), "sensor_id").count()
+
+# Session windows (Spark 3.2+): close after 30 minutes of inactivity per key
+events.groupBy(F.session_window("event_time", "30 minutes"), "user_id").count()
+
+# Dynamic session gap (per-row gap)
+events.groupBy(
+    F.session_window("event_time",
+        F.when(F.col("tier") == "premium", "60 minutes").otherwise("15 minutes")),
+    "user_id").count()
+</code></pre>
+<ul>
+<li><strong>Session-window restrictions in streaming queries:</strong> Update output mode is not supported, and the grouping key must contain <strong>at least one column besides <code>session_window</code></strong> (a global session window works only in batch). Sessions are not partially aggregated locally by default because that needs an extra sort; if many rows share a key per partition, enabling <code>spark.sql.streaming.sessionWindow.merge.sessions.in.local.partition</code> can help.</li>
+<li>The <code>window</code> column is a struct with <code>start</code> and <code>end</code>. To use a window result as the <em>event-time</em> input of a <strong>second</strong> windowed aggregation, use <code>window_time(window)</code> (3.4+), which returns the window's end minus a microsecond, so it is a valid event-time value.</li>
+<li>A <strong>late event is assigned to the window its event time belongs to</strong>, not the window in which it arrived — as long as that window's state still exists (i.e., the watermark has not passed it). That is the entire point of event-time windows: the 10:00 reading arriving at 10:15 still lands in 10:00–10:05.</li>
+</ul>
+<h2 id="6-watermarks-in-depth">6. Watermarks in Depth</h2>
+<h3 id="61-what-a-watermark-is">6.1 What a watermark is</h3>
+<p>A <strong>watermark</strong> is the engine's moving estimate of "how far event time has progressed," used to decide (a) when a window/aggregate is final enough to emit in Append mode and (b) when old state can be discarded. In Spark:</p>
+<pre><code>watermark = (max event time observed so far) − (allowed lateness delay)
+</code></pre>
+<pre data-language="python"><code class="language-python">events.withWatermark("event_time", "10 minutes")
+</code></pre>
+<p><strong>Precision matters.</strong> A watermark is a <em>heuristic threshold</em>, not a promise that no earlier events will ever arrive. Spark's actual guarantee is asymmetric:</p>
+<ul>
+<li>Data <strong>no more than <code>delay</code> behind</strong> the max observed event time is <strong>guaranteed not to be dropped</strong>.</li>
+<li>Data <strong>older than that</strong> <em>may or may not</em> be processed — the engine is <strong>allowed</strong> to drop it (and typically does once the state is gone). Late data dropped by a stateful operator is counted in the <code>numRowsDroppedByWatermark</code> progress metric.</li>
+</ul>
+<h3 id="62-how-the-watermark-advances">6.2 How the watermark advances</h3>
+<ul>
+<li>It is computed from the <strong>max event time seen in the <em>previous</em> batches</strong>, and is applied starting with the <em>next</em> batch — so there is inherent lag of at least one trigger between data arrival and state cleanup/emission.</li>
+<li>It only moves <strong>forward</strong> — it never decreases.</li>
+<li><strong>A stalled source stalls the watermark.</strong> If event time stops advancing (idle partition, low-volume topic, a producer that stopped), windows never close in Append mode, and state is never evicted. This is the single most common "my streaming query produces nothing" cause.</li>
+<li>Watermarks are <strong>global</strong> per query, not per key or per partition: one far-ahead outlier event time (a bad clock) can push the watermark forward and cause legitimate data to be dropped as "late." Validate or clamp event times at ingestion.</li>
+</ul>
+<h3 id="63-multiple-inputs">6.3 Multiple inputs</h3>
+<p>For queries with several watermarked streams (stream-stream joins, unions), Spark tracks a watermark per input and combines them into one global watermark according to <code>spark.sql.streaming.multipleWatermarkPolicy</code>:</p>
+<ul>
+<li><code>min</code> (<strong>default</strong>) — the global watermark is the <strong>slowest</strong> input's. Safest (no data from the slow stream dropped) but a lagging/idle stream holds back state cleanup and output for the whole query.</li>
+<li><code>max</code> — the <strong>fastest</strong> input's. Faster output and cleanup, but data from slower streams can be dropped.</li>
+</ul>
+<h3 id="64-watermark-interactions-with-output-modes">6.4 Watermark interactions with output modes</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Effect of watermark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Append</td>
+<td>Required for aggregations; output is delayed until watermark passes the window end</td>
+</tr>
+<tr>
+<td>Update</td>
+<td>Optional; bounds state; emits updates promptly; late rows beyond the watermark are dropped</td>
+</tr>
+<tr>
+<td>Complete</td>
+<td>Watermark <strong>cannot</strong> clean state; the whole result is kept</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="65-choosing-the-delay-the-latencycorrectness-trade-off">6.5 Choosing the delay: the latency–correctness trade-off</h3>
+<p>A larger delay accepts more late data (more correct) but <strong>increases state size and delays results</strong>; a smaller delay lowers latency and state but <strong>drops more late events</strong>. Choose from measured lateness: look at the distribution of (arrival − event time), set the delay near a high percentile (p99/p99.9) that the business can accept, and monitor <code>numRowsDroppedByWatermark</code> to verify the choice in production.</p>
+<h3 id="66-conditions-for-a-watermark-to-actually-clean-aggregation-state">6.6 Conditions for a watermark to actually clean aggregation state</h3>
+<p>Declaring a watermark is not enough; all of these must hold, or state is never reclaimed (and Append-mode output never appears):</p>
+<ol>
+<li><strong>Output mode must be Append or Update.</strong> Complete mode preserves everything.</li>
+<li>The aggregation must group by the <strong>event-time column or a <code>window</code> on it</strong>.</li>
+<li><code>withWatermark</code> must be applied to <strong>the same column</strong> used in the aggregation. <code>df.withWatermark("time", "1 min").groupBy("time2").count()</code> does not bound state.</li>
+<li><code>withWatermark</code> must be called <strong>before</strong> the aggregation. <code>df.groupBy("time").count().withWatermark("time", "1 min")</code> is invalid in Append mode.</li>
+<li>Calling <code>withWatermark</code> on a non-streaming DataFrame is a silent no-op.</li>
+</ol>
+<p>The same rule applies to deduplication and joins: the watermark column must be the one participating in the key or time constraint.</p>
+<hr/>
+<h2 id="7-stateless-vs-stateful-processing-and-state-stores">7. Stateless vs. Stateful Processing and State Stores</h2>
+<h3 id="71-the-distinction">7.1 The distinction</h3>
+<p><strong>Stateless</strong> processing treats each record independently: output depends only on the current input. It is simple, trivially parallel, and recovery is just "re-run with the current record." <strong>Stateful</strong> processing uses information from previous events; the system must store, version, and recover that state.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Stateless</th>
+<th>Stateful</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dependency</td>
+<td>Independent events</td>
+<td>Depends on past events</td>
+</tr>
+<tr>
+<td>Operations</td>
+<td><code>select</code>, <code>filter</code>, <code>map</code>/<code>flatMap</code>, column derivations, stream-static joins, union</td>
+<td>Aggregations, windows, dedup, stream-stream joins, arbitrary state</td>
+</tr>
+<tr>
+<td>State management</td>
+<td>None</td>
+<td>Persistent, versioned, fault-tolerant</td>
+</tr>
+<tr>
+<td>Scaling</td>
+<td>Add workers freely</td>
+<td>Constrained by state partitioning and state size</td>
+</tr>
+<tr>
+<td>Fault tolerance</td>
+<td>Replay source offsets</td>
+<td>Replay offsets <strong>and</strong> restore state from checkpoint</td>
+</tr>
+<tr>
+<td>Operational burden</td>
+<td>Low</td>
+<td>High: state growth, schema evolution, partition count fixed</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="72-stateful-operators-in-structured-streaming">7.2 Stateful operators in Structured Streaming</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>State held</th>
+<th>Cleaned by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Streaming aggregation (<code>groupBy().agg()</code>, windows)</td>
+<td>Partial aggregates per group/window</td>
+<td>Watermark (window end &lt; watermark)</td>
+</tr>
+<tr>
+<td><code>dropDuplicates</code></td>
+<td>Keys seen so far</td>
+<td>Watermark if the event-time column is part of the key</td>
+</tr>
+<tr>
+<td>Stream-stream join</td>
+<td>Buffered rows from each side</td>
+<td>Watermark + event-time constraint</td>
+</tr>
+<tr>
+<td><code>flatMapGroupsWithState</code> / <code>mapGroupsWithState</code> (Scala/Java), <strong><code>applyInPandasWithState</code></strong> (PySpark, 3.4+)</td>
+<td>User-defined per-key state</td>
+<td>Your code (timeouts)</td>
+</tr>
+<tr>
+<td><strong><code>transformWithState</code></strong> (Spark 4.0+; <code>transformWithStateInPandas</code> in PySpark)</td>
+<td>Richer typed state (value/list/map), TTL, timers</td>
+<td>TTL/timers</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Deduplication</strong></p>
+<pre data-language="python"><code class="language-python"># Events may be delivered more than once (at-least-once upstream). Include the
+# event-time column among the keys so state can be dropped with the watermark.
+deduped = (events
+    .withWatermark("event_time", "1 hour")
+    .dropDuplicates(["event_id", "event_time"]))
+
+# Spark 3.5+: dedupe on event_id alone, bounded by the watermark window
+deduped = (events
+    .withWatermark("event_time", "1 hour")
+    .dropDuplicatesWithinWatermark(["event_id"]))
+</code></pre>
+<p>Without a watermark and an event-time component, <code>dropDuplicates</code> keeps <strong>every key ever seen</strong> — unbounded state.</p>
+<p>The first form only removes duplicates whose <strong>event times are identical</strong>. If a retrying producer stamps a <em>different</em> event time on each attempt of the same logical record, those copies are not recognized as duplicates; that is the case <code>dropDuplicatesWithinWatermark</code> exists for. Set the watermark delay longer than the maximum event-time gap between copies of the same record.</p>
+<p><strong>Multiple stateful operators (3.4+).</strong> Earlier versions rejected chained stateful operations (e.g., a windowed aggregation followed by another windowed aggregation or by a join) in many cases. From 3.4, multiple stateful operators are supported in <strong>Append mode</strong> with correct watermark propagation (use <code>window_time</code> to carry event time through a window). The documented restrictions:</p>
+<ul>
+<li>Chaining multiple stateful operations is <strong>not supported in Update or Complete mode</strong>.</li>
+<li><code>mapGroupsWithState</code>/<code>flatMapGroupsWithState</code> followed by another stateful operation is not supported in Append mode, and they cannot be used before <em>and</em> after a join.</li>
+<li>The known workaround is to split the pipeline into <strong>multiple queries with one stateful operation each</strong>, with exactly-once ensured per query (for example, an intermediate table or topic between them).</li>
+</ul>
+<h3 id="73-where-state-lives-state-store-providers">7.3 Where state lives: state store providers</h3>
+<p>State is partitioned by key (same hash partitioning as the shuffle), one <strong>state store instance per state partition</strong>, hosted on executors. Each batch writes a <strong>new version</strong> (= batch id) of each partition's state, persisted to the checkpoint as delta files plus periodic snapshots.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Where live state is</th>
+<th>Characteristics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>HDFS-backed (default)</strong></td>
+<td>In-memory map on the executor <strong>JVM heap</strong>; deltas/snapshots to checkpoint storage</td>
+<td>Fast access; state size limited by heap; large state → GC pressure, OOM</td>
+</tr>
+<tr>
+<td><strong>RocksDB (3.2+)</strong> — <code>spark.sql.streaming.stateStore.providerClass=org.apache.spark.sql.execution.streaming.state.RocksDBStateStoreProvider</code></td>
+<td><strong>Native/off-heap</strong> RocksDB with spill to local disk; snapshots/changelogs to checkpoint</td>
+<td>Handles far larger state; avoids JVM GC; modest per-access overhead; <strong>changelog checkpointing</strong> (3.4+, <code>spark.sql.streaming.stateStore.rocksdb.changelogCheckpointing.enabled</code>) cuts commit latency by uploading only changes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The memory implications (heap vs. off-heap, overhead sizing, container kills when native memory grows) are covered in the memory-management guide; RocksDB's memory is native and must be accounted for in <code>memoryOverhead</code>/off-heap budgeting.</p>
+<p><strong>RocksDB specifics worth knowing</strong></p>
+<ul>
+<li><strong>Bounding native memory:</strong> plan a node-level memory budget for RocksDB instances and enable the bounded-memory options where appropriate. Set an explicit cap using the version-documented <code>spark.sql.streaming.stateStore.rocksdb.maxMemoryUsageMB</code> / related settings rather than relying on an assumed universal default; supported defaults and the scope of limits can vary by release. Account native memory in the executor container even though it is not JVM heap.</li>
+<li><strong>Observability vs. speed:</strong> <code>spark.sql.streaming.stateStore.rocksdb.trackTotalNumberOfRows</code> (default <code>true</code>) costs an extra lookup per write. Turning it off improves throughput but makes the total row count report as <strong>0</strong> — which defeats the "watch <code>numRowsTotal</code> for unbounded growth" advice in §14, so choose consciously.</li>
+<li><strong>Changelog checkpointing</strong> is backward compatible with traditional snapshot checkpointing and can be toggled in either direction by restarting the query.</li>
+</ul>
+<p>Spark tries to run each stateful task on the executor that already holds its state. This is called state-store locality. It is a preference, not a guarantee. If Spark uses a different executor, it must reload the state from the checkpoint. For a large state store, repeated reloads can make each micro-batch slower. With the HDFS-backed provider, check <code>loadedMapCacheHitCount</code> and <code>loadedMapCacheMissCount</code>. Many cache misses can point to repeated state reloads.</p>
+<h3 id="74-state-growth-how-it-happens-and-how-its-bounded">7.4 State growth: how it happens and how it's bounded</h3>
+<p>State is bounded only if <strong>something tells the engine when it can be dropped</strong>:</p>
+<ul>
+<li>Aggregations: a watermark + a window (or group key containing event time).</li>
+<li>Dedup: a watermark + event-time in key (or <code>dropDuplicatesWithinWatermark</code>).</li>
+<li>Joins: watermark on both sides + an event-time range condition.</li>
+<li>Arbitrary state: explicit timeouts/TTL in your code.</li>
+<li><strong>Complete mode: never.</strong> The full result is retained.</li>
+</ul>
+<p>Classic unbounded-state causes: missing watermark; watermark column not actually advancing; grouping on a high-cardinality key with no time component; Complete mode on non-trivial data; session windows with very long gaps; a join on a hot key.</p>
+<h3 id="75-state-partitioning-is-fixed-at-first-start">7.5 State partitioning is fixed at first start</h3>
+<p>Stateful operator partitioning is checkpoint-sensitive. The state partition count is established for the query and recorded with checkpoint metadata; changing <code>spark.sql.shuffle.partitions</code> across restarts is not a general-purpose state repartitioning mechanism and may make the checkpoint incompatible. Plan partition counts before first start; use documented state migration or a new checkpoint/replay when a change is required. Consequently:</p>
+<ul>
+<li><strong>Pick the partition count deliberately before launching a stateful query</strong> — enough to spread state and parallelize (a small multiple of the cores you expect to run), with headroom for growth. The default 200 is often too many for small jobs (many tiny tasks) and sometimes too few for very large state.</li>
+<li>To change it, you must <strong>start a new checkpoint</strong> (re-bootstrap state), or migrate via a replay/backfill.</li>
+</ul>
+<h3 id="76-inspecting-state">7.6 Inspecting state</h3>
+<p>The query progress <code>stateOperators</code> section reports rows and memory per operator (§14). Spark 4.0 adds a <strong>state data source</strong> (state reader) that lets you query a checkpoint's state as a DataFrame for debugging — check your version's documentation for availability and syntax.</p>
+<h2 id="8-stream-joins">8. Stream Joins</h2>
+<p>Structured Streaming supports <strong>stream-static</strong> and <strong>stream-stream</strong> joins. They are very different operations.</p>
+<h3 id="81-stream-static-joins">8.1 Stream-static joins</h3>
+<p>Joining a streaming DataFrame to a <strong>static</strong> (batch) DataFrame is <strong>stateless</strong> from the stream side: each micro-batch's rows are joined against the static side. The static side is part of every batch's plan, so a table source is re-evaluated per batch (picking up updates) unless you cache it (which freezes it — staleness vs. cost is your trade-off). Small static dimensions are typically broadcast.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Left</th>
+<th>Right</th>
+<th>Join types supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stream</td>
+<td>Static</td>
+<td>Inner, Left Outer, Left Semi</td>
+</tr>
+<tr>
+<td>Static</td>
+<td>Stream</td>
+<td>Inner, Right Outer</td>
+</tr>
+<tr>
+<td>Stream</td>
+<td>Static</td>
+<td>Right Outer, Full Outer — <strong>not supported</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Use stream-static joins for enrichment (lookup dimension tables, reference data). No watermark or event-time constraint is needed.</p>
+<h3 id="82-stream-stream-joins">8.2 Stream-stream joins</h3>
+<p>Both inputs are unbounded. Unlike a batch join, an arriving row on either side <strong>might match a row that has not arrived yet</strong>, so the engine must <strong>buffer rows from both sides as state</strong> until it knows no more matches can arrive. Without a bound, state grows forever.</p>
+<p><strong>How it works</strong></p>
+<ol>
+<li>A row arrives on one side. The engine looks up matching rows in the <strong>other side's state</strong> (by join key + any time constraint) and emits joined rows for matches.</li>
+<li>The row is <strong>added to its own side's state</strong> so rows arriving later on the other side can match it.</li>
+<li>As the watermark advances and the event-time constraint makes old rows ineligible, expired state is <strong>cleaned up</strong>.</li>
+<li>For <strong>outer</strong> joins, a row that never matched is emitted with NULLs <strong>only after the watermark proves no match can still arrive</strong> — so outer-join "no match" results are intentionally <strong>delayed</strong>.</li>
+</ol>
+<p><strong>Two ingredients bound state — you need both for cleanup:</strong></p>
+<ul>
+<li><strong>Watermarks on both inputs</strong> (<code>withWatermark</code> on each stream) — says how late data can be on each side.</li>
+<li><strong>An event-time constraint in the join condition</strong> — says how far apart matching events can be:</li>
+</ul>
+<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+from pyspark.sql.types import StructType, StructField, StringType, TimestampType
+
+# Both Kafka topics contain JSON records with ad_id and ts fields.
+event_schema = StructType([
+    StructField("ad_id", StringType(), True),
+    StructField("ts", TimestampType(), True),
+])
+
+def read_ad_events(topic: str, id_name: str, time_name: str, watermark: str):
+    raw = (spark.readStream
+        .format("kafka")
+        .option("kafka.bootstrap.servers", "broker:9092")
+        .option("subscribe", topic)
+        .option("startingOffsets", "latest")
+        .load())
+    parsed = raw.select(
+        F.from_json(F.col("value").cast("string"), event_schema).alias("event")
+    ).select("event.*")
+    return (parsed
+        .select(
+            F.col("ad_id").alias(id_name),
+            F.col("ts").alias(time_name),
+        )
+        .withWatermark(time_name, watermark))
+
+impressions = read_ad_events("impressions", "imp_ad_id", "imp_time", "2 hours")
+clicks = read_ad_events("clicks", "click_ad_id", "click_time", "3 hours")
+
+joined = impressions.join(
+    clicks,
+    F.expr("""
+        imp_ad_id = click_ad_id AND
+        click_time &gt;= imp_time AND
+        click_time &lt;= imp_time + interval 1 hour
+    """),
+    "leftOuter")  # unmatched impressions are emitted only after the watermark allows it
+</code></pre>
+<p>This is a plan-building example; start the query with an Append-mode sink and a unique checkpoint path. The Kafka connector package must be available on the Spark application classpath.</p>
+<p>Equivalent forms: a time-range condition (<code>BETWEEN</code>), or a <strong>time-windowed join</strong> on equal <code>window</code> values. Event time — not processing time — drives both.</p>
+<p><strong>Support matrix (Spark 3.1+)</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Join type</th>
+<th>Watermark / time constraint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inner</td>
+<td>Optional but strongly recommended (without them state grows unbounded)</td>
+</tr>
+<tr>
+<td>Left Outer</td>
+<td><strong>Required</strong>: watermark on the right side + time constraint (watermark on the left optional, for full state cleanup)</td>
+</tr>
+<tr>
+<td>Right Outer</td>
+<td><strong>Required</strong>: watermark on the left side + time constraint</td>
+</tr>
+<tr>
+<td>Full Outer (3.1+)</td>
+<td><strong>Required</strong>: watermark on <strong>one</strong> side + time constraint for correct results (watermark on the other side optional, for full state cleanup)</td>
+</tr>
+<tr>
+<td>Left Semi (3.1+)</td>
+<td><strong>Required</strong>: watermark on the <strong>right</strong> side + time constraint (watermark on the left optional, for full state cleanup)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Stream-stream joins support <strong>Append output mode only.</strong></p>
+<p><strong>Semantic guarantees and caveats</strong></p>
+<ul>
+<li><strong>Inner joins</strong> with a watermark return every pair within the constraint; late rows beyond the watermark can be dropped.</li>
+<li><strong>Outer joins</strong> are <em>eventually correct</em> with respect to the watermark — NULL-padded results can be delayed by up to the watermark delay plus the join's time-range, so they have <strong>higher latency</strong>.</li>
+<li><strong>Global watermark nuance.</strong> With the default <code>min</code> policy the slowest stream holds back state cleanup; with <code>max</code>, outer-join NULL results can be emitted for rows whose match is still in flight from the slower stream. Spark guards against some of these correctness issues with <code>spark.sql.streaming.statefulOperator.checkCorrectness.enabled</code> (default <code>true</code>), which can reject queries whose results would be incorrect under the watermark rules.</li>
+<li><strong>Idle streams delay outer results.</strong> Watermarks advance at the <em>end</em> of a micro-batch and the next batch uses them to clean state and emit NULL-padded rows. If either input stops receiving data for a while, event time stops advancing and outer (and semi) output can be held back indefinitely, even though nothing is wrong.</li>
+<li><code>mapGroupsWithState</code>/<code>flatMapGroupsWithState</code> cannot be used both before and after a join.</li>
+<li>Cascaded joins (<code>df1.join(df2).join(df3)</code>) are supported; each stage buffers its own state.</li>
+<li>A join on a skewed key concentrates state in one state partition (§13).</li>
+<li>Joins followed by further stateful operators rely on watermark propagation (3.4+ multi-stateful-operator support).</li>
+</ul>
+<h3 id="83-choosing-a-join-design">8.3 Choosing a join design</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Enrich events with a reference table</td>
+<td>Stream-static join (broadcast the dimension)</td>
+</tr>
+<tr>
+<td>Correlate two event streams (impression→click, order→payment)</td>
+<td>Stream-stream join with watermarks + time bound</td>
+</tr>
+<tr>
+<td>One side is slowly-changing and large</td>
+<td>Consider loading it as a stream-static join against a table format, or a stateful lookup in <code>flatMapGroupsWithState</code>/<code>transformWithState</code></td>
+</tr>
+<tr>
+<td>Only need "has a match"</td>
+<td>Left semi join (smaller output, same state cost)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-checkpointing-and-the-micro-batch-recovery-protocol">9. Checkpointing and the Micro-Batch Recovery Protocol</h2>
+<h3 id="91-what-the-checkpoint-contains">9.1 What the checkpoint contains</h3>
+<p>A checkpoint directory (configured per query via <code>checkpointLocation</code>) stores <strong>everything needed to resume</strong>:</p>
+<pre><code>&lt;checkpointLocation&gt;/
+  metadata        # query id (stable identity of this query)
+  offsets/        # write-ahead log: planned offset range for each batch N (written BEFORE processing)
+  commits/        # commit log: batch N completed successfully (written AFTER sink commit)
+  sources/        # source-specific metadata (e.g., file source's seen-file log)
+  state/          # per-operator, per-partition state store files (deltas + snapshots)
+</code></pre>
+<p><strong>The checkpoint stores offsets, progress, and state — not your code.</strong> Your query logic is re-supplied by the application when it restarts, and must be <em>compatible</em> with the checkpoint (§11). The checkpoint is bound to one query: <strong>never share a checkpoint between queries</strong>, and never delete it casually — it <em>is</em> the query's identity and progress.</p>
+<p>Place it on fault-tolerant, shared storage (HDFS, S3, ADLS, GCS). It must be reachable by the driver after the driver machine is lost.</p>
+<h3 id="92-the-protocol-why-it-yields-exactly-once-progress">9.2 The protocol (why it yields exactly-once progress)</h3>
+<p>For batch <em>N</em>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Written</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>offsets/N</code></td>
+<td>"Batch N will process exactly this offset range"</td>
+</tr>
+<tr>
+<td>2</td>
+<td>State and output computed</td>
+<td>Executors produce results; state store version N written</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Sink commit for batch id N</td>
+<td>Output made visible/durable</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>commits/N</code></td>
+<td>"Batch N is complete"</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="93-recovery-walk-through-every-possible-crash-point">9.3 Recovery walk-through — every possible crash point</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Crash point</th>
+<th>State of checkpoint</th>
+<th>On restart</th>
+<th>Duplicate/loss risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A.</strong> Before <code>offsets/N</code> written</td>
+<td><code>commits/N−1</code> exists</td>
+<td>Re-plan batch N from the latest offsets; may include <em>more</em> data than the aborted attempt</td>
+<td>None — nothing from N was visible</td>
+</tr>
+<tr>
+<td><strong>B.</strong> After <code>offsets/N</code>, before sink commit</td>
+<td><code>offsets/N</code> exists, no <code>commits/N</code></td>
+<td>Re-run batch N with <strong>identical offsets</strong>; state loaded from the last committed version</td>
+<td>None — sink had nothing for N</td>
+</tr>
+<tr>
+<td><strong>C.</strong> After sink wrote/committed, before <code>commits/N</code></td>
+<td><code>offsets/N</code> exists, no <code>commits/N</code></td>
+<td>Re-run batch N again with identical offsets</td>
+<td><strong>Duplicates unless the sink is idempotent/transactional per batch id</strong></td>
+</tr>
+<tr>
+<td><strong>D.</strong> After <code>commits/N</code></td>
+<td>Both exist</td>
+<td>Proceed with batch N+1</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p>Case C is the entire reason sink idempotency matters. The built-in file sink uses a metadata log and depends on filesystem/committer assumptions; table formats with transactional commits may key commits by query/batch identity; custom <code>foreachBatch</code> code needs upserts, transactions, or batch-id tracking. Verify the exact connector/committer behavior.</p>
+<h3 id="94-which-failures-are-handled-where">9.4 Which failures are handled where</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Task fails / executor lost</strong></td>
+<td>Spark's normal task retry/stage recomputation; the micro-batch continues (the batch is not restarted from scratch unless the failure exhausts retries)</td>
+</tr>
+<tr>
+<td><strong>Driver fails / application killed</strong></td>
+<td>Restart the application with the same checkpoint (needs supervision: YARN/Kubernetes restart policy, <code>--supervise</code>, an orchestrator); engine replays per §9.3</td>
+</tr>
+<tr>
+<td><strong>Source data deleted before read (Kafka retention)</strong></td>
+<td><code>failOnDataLoss</code> fails the query; resolution is a deliberate choice (reset, or accept the gap)</td>
+</tr>
+<tr>
+<td><strong>Corrupt/incompatible checkpoint</strong></td>
+<td>Query cannot resume; recover by re-bootstrapping from a known offset/timestamp and accepting reprocessing/duplicates, or restoring a checkpoint backup</td>
+</tr>
+<tr>
+<td><strong>Sink unavailable</strong></td>
+<td>Batch fails; retried on restart or per retry policy; no progress committed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Because executors restore state from the checkpoint, <strong>frequent executor churn</strong> (spot reclamation, dynamic allocation scale-down) causes <strong>state reload</strong> cost; prefer stable executors for stateful streaming and avoid aggressive dynamic allocation scale-down.</p>
+<h3 id="95-checkpoint-hygiene">9.5 Checkpoint hygiene</h3>
+<ul>
+<li>Old delta/snapshot and log files are cleaned by a maintenance process; <code>spark.sql.streaming.minBatchesToRetain</code> (default 100) governs how many batches' metadata are kept.</li>
+<li>On object stores, many small files and listing/commit latency become real costs; RocksDB changelog checkpointing and larger trigger intervals help.</li>
+<li>Back up checkpoints before risky upgrades if you cannot afford a re-bootstrap.</li>
+</ul>
+<h2 id="10-delivery-semantics-and-how-spark-actually-delivers-them">10. Delivery Semantics (and How Spark Actually Delivers Them)</h2>
+<h3 id="101-the-three-semantics-in-general">10.1 The three semantics in general</h3>
+<ul>
+<li><strong>At-most-once</strong> — each message is processed zero or one time. The system acknowledges/commits <strong>before</strong> processing, so a crash after the ack loses the message. Fastest, least reliable. Fits tolerant metrics/logging.</li>
+<li><strong>At-least-once</strong> — each message is processed one or more times. The system processes <strong>first</strong>, acknowledges <strong>after</strong>; a crash between the two causes reprocessing and <strong>duplicates</strong>. Downstream must be <strong>idempotent</strong> (processing twice has the same effect as once).</li>
+<li><strong>Exactly-once</strong> — each message's <em>effect</em> occurs once: no loss, no duplicates. Generally achieved with transactions/two-phase commit or by combining replay with idempotent/atomic output. Required for money-like correctness.</li>
+</ul>
+<blockquote>
+<p>"Exactly-once" in practice means <strong>exactly-once <em>effects</em></strong> (state and output), not that records are never physically <em>attempted</em> twice. Real systems retry; they make retries harmless.</p>
+</blockquote>
+<h3 id="102-what-structured-streaming-guarantees">10.2 What Structured Streaming guarantees</h3>
+<p>Spark's streaming engine is designed around <strong>end-to-end exactly-once</strong> semantics under three conditions:</p>
+<ol>
+<li><strong>Replayable source</strong> — it can re-deliver the same data for an offset range (Kafka, files; not the socket source). Spark tracks offsets in its own checkpoint.</li>
+<li><strong>Deterministic re-execution</strong> — re-running a batch over the same input produces the same output. Avoid non-determinism (<code>rand()</code>, <code>uuid()</code>, <code>current_timestamp()</code>, side-effecting UDFs, reading mutable external data) in anything that affects output or state.</li>
+<li><strong>Idempotent (or transactional) sink</strong> — a replay of batch N (§9.3 case C) leaves the sink in the same state as a single execution.</li>
+</ol>
+<p><strong>Exactly-once for state is internal and automatic:</strong> state versions are tied to batch ids, so a replay overwrites a partial attempt and state never double-counts. Whether the <strong>output</strong> is exactly-once depends on the sink.</p>
+<p>When any condition fails, you get <strong>at-least-once</strong>: no loss, possible duplicates. This is the reason for the common statement that "at-least-once is the default" — it is what you get <strong>when the sink isn't idempotent</strong>, not a limitation of the engine's progress tracking.</p>
+<h3 id="103-mechanisms-and-their-roles">10.3 Mechanisms and their roles</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Replayable source + offset log</td>
+<td>Defines, durably and <em>before</em> processing, exactly which data batch N covers</td>
+</tr>
+<tr>
+<td>Commit log</td>
+<td>Marks completed batches; tells recovery where to resume</td>
+</tr>
+<tr>
+<td>Versioned state store</td>
+<td>Makes state updates replay-safe</td>
+</tr>
+<tr>
+<td>Idempotent/transactional sink (file manifest log, table-format commits, upsert, batch-id dedup)</td>
+<td>Makes a replay of batch N harmless</td>
+</tr>
+<tr>
+<td>Task retry</td>
+<td>Handles transient task/executor failure without restarting the batch</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="104-sink-by-sink-end-to-end-summary">10.4 Sink-by-sink end-to-end summary</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pipeline</th>
+<th>Semantics</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kafka → Spark → <strong>File/Parquet sink</strong></td>
+<td>Exactly-once</td>
+<td>Replayable source + manifest-logged atomic file commits</td>
+</tr>
+<tr>
+<td>Kafka → Spark → <strong>Delta/Iceberg/Hudi</strong></td>
+<td>Exactly-once</td>
+<td>Transactional commits keyed by query/batch</td>
+</tr>
+<tr>
+<td>Kafka → Spark → <strong>foreachBatch + keyed MERGE/upsert</strong></td>
+<td>Exactly-once (effectively)</td>
+<td>Upsert is idempotent</td>
+</tr>
+<tr>
+<td>Kafka → Spark → <strong>foreachBatch + blind JDBC/API append</strong></td>
+<td>At-least-once</td>
+<td>Replay re-inserts unless you track <code>batch_id</code></td>
+</tr>
+<tr>
+<td>Kafka → Spark → <strong>Kafka sink</strong></td>
+<td>At-least-once</td>
+<td>No Kafka transactions; downstream consumers must dedupe (e.g., by a unique key/ID)</td>
+</tr>
+<tr>
+<td>Socket → Spark → anything</td>
+<td>Not fault-tolerant</td>
+<td>Source can't replay</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="105-practical-idempotency-patterns">10.5 Practical idempotency patterns</h3>
+<ul>
+<li><strong>Upsert/MERGE on a natural key</strong> (best).</li>
+<li><strong>Dedupe by deterministic record ID</strong> at the consumer (Kafka sink case): generate an ID from event content, not <code>uuid()</code>.</li>
+<li><strong>Track applied batch ids</strong>: store <code>(query_id, batch_id)</code> in the target or a side table inside the same transaction as the write; skip if present.</li>
+<li><strong>Overwrite by partition per batch</strong> (write batch N to a path/partition keyed by N, then atomically swap).</li>
+</ul>
+<h2 id="11-restarts-upgrades-and-query-evolution">11. Restarts, Upgrades, and Query Evolution</h2>
+<p>A restart with an existing checkpoint resumes exactly where the previous run left off — <strong>provided the new query is compatible with what the checkpoint recorded.</strong></p>
+<p><strong>Generally safe changes</strong></p>
+<ul>
+<li>Trigger interval/type; <code>maxOffsetsPerTrigger</code>/<code>maxFilesPerTrigger</code>; most sink options.</li>
+<li>Stateless logic: adding/removing filters, changing projections or UDF bodies — as long as the <strong>schema of data flowing into stateful operators</strong> is unchanged.</li>
+<li>Executor sizing, Spark version upgrades within compatibility bounds (check release notes for state-format changes).</li>
+</ul>
+<p><strong>Changes that break or corrupt (require a new checkpoint)</strong></p>
+<ul>
+<li>Changing the <strong>number or type of input sources</strong> (e.g., different Kafka topics where offsets are tracked per source).</li>
+<li>Changing <strong>stateful operator definition</strong>: grouping keys, aggregate functions, the set of dedup columns, join keys/conditions, state schema.</li>
+<li>Changing <strong><code>spark.sql.shuffle.partitions</code></strong> for an existing stateful query (§7.5).</li>
+<li>Changing the watermark <em>column</em>; changing the watermark <em>delay</em> is technically accepted but alters semantics going forward — be deliberate.</li>
+<li>Changing the <strong>output directory of a file sink</strong> (not allowed); changing the <strong>output topic of a Kafka sink</strong> is allowed. Changing <code>foreach</code> sink code is allowed, but what it means for your output depends on the code.</li>
+<li>For stateful operators specifically: any change to grouping keys or types, aggregate functions, dedup columns, stream-stream join type/equi-join columns/schema, or the schema and timeout type of arbitrary state is <strong>not allowed</strong> between restarts. Changing the <em>body</em> of a state-mapping function is allowed, but its effect on already-stored state is yours to reason about.</li>
+</ul>
+<p><strong>Strategies for evolving stateful queries</strong></p>
+<ol>
+<li><strong>Blue/green:</strong> start the new version with a <strong>new checkpoint and new output location</strong>, backfilled from a known point (Kafka offset/timestamp, or table snapshot), run both until validated, then cut over.</li>
+<li><strong>State reprocessing window:</strong> if state is derived from a bounded window of history (e.g., the last 24 h), replaying that window rebuilds state.</li>
+<li><strong>Design for evolution:</strong> keep stateful operators minimal; push business-logic changes into stateless stages or downstream batch; version state schemas deliberately (e.g., with <code>transformWithState</code>'s schema-evolution support in Spark 4.x).</li>
+</ol>
+<p>Operational note: <strong>watch for restart storms</strong> — a query that crashes on bad data and is auto-restarted immediately will loop; put poison-record handling (dead-letter, <code>from_json</code> with permissive mode and <code>_corrupt_record</code> handling) in the pipeline.</p>
+<h2 id="12-architectural-patterns-lambda-kappa-and-the-unified-approach">12. Architectural Patterns: Lambda, Kappa, and the Unified Approach</h2>
+<p>These are data-platform patterns, not Spark execution modes. Keep the Spark decision focused on the freshness, replay, and operational requirements:</p>
+<ul>
+<li><strong>Batch:</strong> simplest when minutes/hours of freshness is acceptable and a bounded run is easier to operate.</li>
+<li><strong><code>availableNow</code>:</strong> incremental bounded processing with the same Structured Streaming source/checkpoint model; useful for scheduled ingestion and catch-up.</li>
+<li><strong>Kappa-style streaming:</strong> one replayable event path when both live processing and historical reprocessing can use the same stream logic.</li>
+<li><strong>Lambda:</strong> separate batch and streaming paths may be justified when their latency/correctness needs materially differ, but reconciliation and duplicated logic increase operational cost.</li>
+</ul>
+<p>The broader Lambda/Kappa, storage, orchestration, and table-format trade-offs belong in <a href="12-Architecture-Design-Tradeoffs.html">Architecture Design Trade-offs</a>. Do not choose a pattern by label: state the freshness target, recovery window, replay strategy, sink contract, and team operating model first.</p>
+<h2 id="13-performance-tuning-and-capacity-planning">13. Performance Tuning and Capacity Planning</h2>
+<h3 id="131-define-keeping-up">13.1 Define "keeping up"</h3>
+<p>A query <strong>keeps up</strong> when batch processing time stays under the trigger interval and source lag doesn't grow. Key signals (from the progress report, §14): <code>processedRowsPerSecond ≥ inputRowsPerSecond</code>; <code>batchDuration &lt; trigger interval</code>; Kafka <code>latestOffset − endOffset</code> stable. If processing is slower than arrival, lag grows without bound — add capacity, reduce work per record, or accept a lower freshness SLA.</p>
+<h3 id="132-throughput-levers">13.2 Throughput levers</h3>
+<ul>
+<li><strong>Parallelism:</strong> Kafka partitions (and <code>minPartitions</code>) set source parallelism; <code>spark.sql.shuffle.partitions</code> sets stateful/shuffle parallelism (<strong>and state partitions — decide before first start</strong>). Match to available cores with room to scale.</li>
+<li><strong>Rate limit batch size:</strong> <code>maxOffsetsPerTrigger</code>/<code>maxFilesPerTrigger</code> prevent giant batches after downtime and bound per-batch memory/state churn.</li>
+<li><strong>Reduce data early:</strong> filter and project before stateful operators; parse only needed fields; avoid carrying wide payloads through shuffles and state.</li>
+<li><strong>Avoid UDFs on the hot path</strong> (Catalyst can't optimize them; Python UDFs cross the JVM boundary — prefer built-ins/Pandas UDFs).</li>
+<li><strong>Serialization:</strong> Kryo for shuffle-heavy queries.</li>
+<li><strong>Skew:</strong> a hot key concentrates state and work in one partition and stalls every batch (AQE skew handling is workload- and version-dependent; it is not a general fix for stateful streaming skew). Pre-aggregate, salt, or filter the hot key into a separate path.</li>
+<li><strong>Join design:</strong> broadcast small static sides; bound stream-stream state with tight watermarks and the narrowest workable time constraint.</li>
+</ul>
+<h3 id="133-state-and-memory">13.3 State and memory</h3>
+<ul>
+<li>Use <strong>RocksDB</strong> when state is large or JVM GC is heavy; enable <strong>changelog checkpointing</strong> to reduce commit time. Budget native memory (RocksDB block cache, write buffers) in <code>memoryOverhead</code>.</li>
+<li>Tighten watermarks and time constraints to the lowest acceptable lateness.</li>
+<li>Avoid Complete mode beyond tiny results; avoid high-cardinality keys without a time bound.</li>
+<li>Watch executor GC time in the UI; rising GC with rising state size is the classic sign to move to RocksDB.</li>
+</ul>
+<h3 id="134-latency-levers">13.4 Latency levers</h3>
+<ul>
+<li>Shorter trigger / default trigger; fewer shuffle partitions; avoid unnecessary shuffles; keep checkpoint storage fast (object-store commit latency is a per-batch tax); RocksDB changelog checkpointing; consider continuous mode only for simple stateless pipelines where ~ms matters.</li>
+<li>Understand the <strong>fixed per-batch overhead</strong>: planning, offset-log and commit-log writes, task scheduling, state commit. For very small batches the overhead dominates.</li>
+<li><strong>Asynchronous progress tracking</strong> (<code>asyncProgressTrackingEnabled</code>, 3.4+) writes the offset and commit logs asynchronously, in parallel with processing, to cut per-batch latency. The trade-offs are real: checkpoint progress is <strong>not guaranteed for every batch</strong>, offset ranges can change on failure so <strong>exactly-once is not guaranteed</strong>, it is incompatible with <code>once</code>/<code>availableNow</code> triggers, and with a Kafka sink it supports only stateless pipelines. Use it only where at-least-once is acceptable.</li>
+<li>For the opposite problem on quiet topics (many tiny batches), use Kafka's <code>minOffsetsPerTrigger</code> with <code>maxTriggerDelay</code> (§3.1) instead of shrinking work per batch.</li>
+</ul>
+<h3 id="135-sink-and-storage-hygiene">13.5 Sink and storage hygiene</h3>
+<ul>
+<li><strong>Small files:</strong> frequent short triggers create many small files. Lengthen triggers, use <code>repartition</code>/<code>coalesce</code> before write (mind the shuffle), file-sink log compaction (<code>spark.sql.streaming.fileSink.log.compactInterval</code>), or rely on table-format compaction (<code>OPTIMIZE</code>/rewrite).</li>
+<li>Partition output by low-cardinality columns (date/hour), not high-cardinality keys.</li>
+<li>Keep the <code>_spark_metadata</code> log and checkpoint directories maintained (compaction/cleanup settings).</li>
+</ul>
+<h3 id="136-cluster-and-resources">13.6 Cluster and resources</h3>
+<ul>
+<li>Streaming queries are <strong>long-running</strong>: size executors for steady state plus bursts.</li>
+<li><strong>Dynamic allocation fits streaming poorly</strong> — executors idle between batches look removable, and removing executors forces state reload; if used, set conservative idle timeouts and minimums. Prefer a right-sized fixed allocation for stateful queries.</li>
+<li>Use <strong>stable (non-preemptible) capacity</strong> for the driver and, ideally, stateful executors; restart policy and external supervision are mandatory for drivers.</li>
+<li>Several queries in one application share executors and the scheduler; use <strong>FAIR scheduler pools</strong> to avoid one query starving another, or separate applications for isolation.</li>
+<li><strong>Protect state locality.</strong> State partitions prefer the executor that held them last batch; if tasks land elsewhere, state is reloaded from the checkpoint. For large state, raise <code>spark.locality.wait</code> and watch state-reload metrics (§7.3) rather than assuming placement is stable.</li>
+</ul>
+<h2 id="14-monitoring-and-debugging">14. Monitoring and Debugging</h2>
+<h3 id="141-programmatic-status">14.1 Programmatic status</h3>
+<pre data-language="python"><code class="language-python">query.status          # {'message': 'Processing new data', 'isDataAvailable': True, 'isTriggerActive': True}
+query.lastProgress    # latest progress report (dict)
+query.recentProgress  # last N progress reports (spark.sql.streaming.numRecentProgressUpdates, default 100)
+query.exception()     # why the query terminated, if it failed
+spark.streams.active  # all active queries
+</code></pre>
+<h3 id="142-the-progress-report-what-to-read">14.2 The progress report — what to read</h3>
+<pre data-language="json"><code class="language-json">{
+  "id": "…", "runId": "…", "name": "sensor_5m", "batchId": 1042,
+  "numInputRows": 480000,
+  "inputRowsPerSecond": 16000.0,
+  "processedRowsPerSecond": 22000.0,
+  "durationMs": { "addBatch": 19800, "getBatch": 12, "latestOffset": 45,
+                  "queryPlanning": 120, "triggerExecution": 21900, "walCommit": 210 },
+  "eventTime": { "avg": "…", "max": "…", "min": "…", "watermark": "2026-10-09T09:50:00.000Z" },
+  "stateOperators": [{ "numRowsTotal": 1250000, "numRowsUpdated": 4800,
+                       "numRowsDroppedByWatermark": 37, "memoryUsedBytes": 910000000 }],
+  "sources": [{ "startOffset": …, "endOffset": …, "latestOffset": …, "numInputRows": 480000 }],
+  "sink": { "numOutputRows": 4800 }
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>inputRowsPerSecond</code> vs <code>processedRowsPerSecond</code></td>
+<td>Arrival vs. processing rate; processing &lt; arrival ⇒ falling behind</td>
+</tr>
+<tr>
+<td><code>durationMs.triggerExecution</code> vs trigger interval</td>
+<td>Headroom per batch</td>
+</tr>
+<tr>
+<td><code>durationMs.addBatch</code></td>
+<td>Time actually executing the batch (the work); large ⇒ compute/shuffle/state/sink bound</td>
+</tr>
+<tr>
+<td><code>durationMs.walCommit</code> / <code>latestOffset</code></td>
+<td>Offset-log and source metadata cost (spikes on slow object stores or Kafka metadata)</td>
+</tr>
+<tr>
+<td><code>eventTime.watermark</code></td>
+<td>Current watermark — <strong>if it stops moving, Append-mode windows and state cleanup stall</strong></td>
+</tr>
+<tr>
+<td><code>stateOperators.numRowsTotal</code></td>
+<td>State size over time — monotonic growth = unbounded state. <strong>Reports 0 if RocksDB <code>trackTotalNumberOfRows</code> is disabled</strong>, so a flat zero is not proof of small state</td>
+</tr>
+<tr>
+<td><code>stateOperators.customMetrics</code> (HDFS provider: <code>loadedMapCacheHitCount</code> / <code>loadedMapCacheMissCount</code>)</td>
+<td>Whether state is being reused in memory or reloaded from the checkpoint each batch</td>
+</tr>
+<tr>
+<td><code>stateOperators.numRowsDroppedByWatermark</code></td>
+<td>Late data being dropped — compare to expectations; tune the delay</td>
+</tr>
+<tr>
+<td><code>stateOperators.memoryUsedBytes</code></td>
+<td>State memory pressure</td>
+</tr>
+<tr>
+<td><code>sources[].latestOffset − endOffset</code></td>
+<td><strong>Source lag</strong> (how far behind real time)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Export these continuously with a <strong><code>StreamingQueryListener</code></strong> (Python support in 3.4+) to your metrics system and alert on lag, batch duration vs. trigger, watermark stall, and state growth. <code>df.observe(...)</code> (3.0+) adds custom metrics (counts of invalid rows, null rates) that appear in the progress report.</p>
+<h3 id="143-spark-ui">14.3 Spark UI</h3>
+<p>The <strong>Structured Streaming</strong> tab shows per-query input rate, process rate, batch duration, and operation durations over time; the <strong>SQL</strong> tab shows each batch's physical plan and the <strong>Jobs/Stages/Executors</strong> tabs expose skew, spill, GC, and shuffle per batch. Use the history server for post-mortem. Each micro-batch appears as its own job(s) — a rising count of tiny jobs with high scheduling overhead suggests too-small batches.</p>
+<h3 id="144-a-debugging-order-of-operations">14.4 A debugging order of operations</h3>
+<ol>
+<li><strong>Is it running and progressing?</strong> <code>status</code>, <code>lastProgress.batchId</code> increasing, <code>exception()</code>.</li>
+<li><strong>Is data arriving?</strong> <code>inputRowsPerSecond</code>, source offsets, upstream health.</li>
+<li><strong>Are results appearing?</strong> In Append mode with windows: check the <strong>watermark</strong> is advancing. Idle partitions, a single stuck source, or a bad clock stalls it.</li>
+<li><strong>Is it keeping up?</strong> Compare rates and durations; find which phase dominates <code>durationMs</code>.</li>
+<li><strong>Is state healthy?</strong> <code>numRowsTotal</code> trend, <code>numRowsDroppedByWatermark</code>, executor GC.</li>
+<li><strong>Is the sink the bottleneck?</strong> Slow <code>addBatch</code> with idle executors often means a slow external write or tiny-file explosion.</li>
+<li><strong>After restart problems:</strong> check checkpoint compatibility (§11), shuffle-partition count, source/sink changes.</li>
+</ol>
+<hr/>
+<h2 id="15-testing-streaming-code">15. Testing Streaming Code</h2>
+<ul>
+<li><strong>Rate source</strong> (<code>format("rate")</code>) for synthetic input; <strong>file source</strong> with a temp directory for deterministic input; Scala's <code>MemoryStream</code> for unit tests (not exposed in PySpark).</li>
+<li><strong>Memory sink</strong> or <code>foreachBatch</code> collecting into a list to assert on outputs; call <code>query.processAllAvailable()</code> to block until all available input has been processed (tests only — it can block forever on a never-ending source).</li>
+<li>Test <strong>restart behavior</strong>: process some data, stop the query, change nothing, restart with the same checkpoint, assert no loss/duplication; then simulate <strong>crash points</strong> by killing between steps.</li>
+<li>Test <strong>late-data behavior</strong>: events inside/outside the watermark delay, and verify drop counts.</li>
+<li>Test <strong>idempotency of sinks</strong> by deliberately replaying a batch.</li>
+<li>Keep business logic in pure functions of DataFrames (<code>transform(df) -&gt; df</code>) so the same function runs under batch tests and streaming.</li>
+</ul>
+<hr/>
+<h2 id="16-high-impact-configuration-and-query-options">16. High-Impact Configuration and Query Options</h2>
+<p>This is a short decision-oriented list, not a complete configuration catalog. Defaults can change by release and distribution; verify the deployed runtime before changing a value.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>checkpointLocation</code></td>
+<td>Durable, unique per-query location for offsets, progress, and state.</td>
+</tr>
+<tr>
+<td><code>spark.sql.shuffle.partitions</code></td>
+<td>Sets the initial shuffle/state partition count for stateful operators; treat it as part of the checkpoint compatibility contract.</td>
+</tr>
+<tr>
+<td><code>maxOffsetsPerTrigger</code> / <code>maxFilesPerTrigger</code></td>
+<td>Bounds batch input and limits catch-up bursts after downtime.</td>
+</tr>
+<tr>
+<td><code>spark.sql.streaming.multipleWatermarkPolicy</code></td>
+<td>Defines how multiple input watermarks combine; <code>min</code> is conservative for late-data retention.</td>
+</tr>
+<tr>
+<td><code>spark.sql.streaming.stateStore.providerClass</code></td>
+<td>Selects the state provider; RocksDB trades JVM heap pressure for native/off-heap and local-disk budgeting.</td>
+</tr>
+<tr>
+<td><code>spark.sql.streaming.stateStore.rocksdb.changelogCheckpointing.enabled</code></td>
+<td>Can reduce state snapshot/commit work; test recovery and storage behavior in the target release.</td>
+</tr>
+<tr>
+<td><code>spark.sql.streaming.noDataMicroBatches.enabled</code></td>
+<td>Allows progress/watermark cleanup when no new input arrives; behavior matters for Append-mode windows and state cleanup.</td>
+</tr>
+<tr>
+<td><code>spark.sql.streaming.statefulOperator.checkCorrectness.enabled</code></td>
+<td>Guards against unsupported or potentially incorrect stateful query shapes.</td>
+</tr>
+<tr>
+<td><code>minOffsetsPerTrigger</code> / <code>maxTriggerDelay</code></td>
+<td>Can reduce tiny Kafka batches by waiting for a useful amount of input, within a maximum delay.</td>
+</tr>
+<tr>
+<td><code>spark.sql.streaming.metricsEnabled</code></td>
+<td>Publishes streaming metrics to the configured metrics system.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Do not tune every setting at once. Start from lag, trigger duration, watermark progress, state growth, and sink behavior; change one lever and compare. The complete configuration reference is the official <a href="https://spark.apache.org/docs/4.3.0/configuration.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 configuration guide</a>.</p>
+<h2 id="17-streaming-specific-failure-and-symptom-diagnosis">17. Streaming-Specific Failure and Symptom Diagnosis</h2>
+<p>Use <a href="09-Fault-Tolerance.html">Fault Tolerance</a> for general Spark retries, executor/driver loss, and output commit semantics; use <a href="11-Debugging-Monitoring.html">Debugging and Monitoring</a> for Spark UI and cluster incident workflows. The table below keeps only symptoms that depend on streaming offsets, watermarks, state, checkpoints, and sink behavior.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>What to check / fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Queries with streaming sources must be executed with writeStream.start()</code></td>
+<td>Calling <code>show/count/collect</code> on a streaming DataFrame</td>
+<td>Use <code>writeStream</code>; for inspection use console/memory sink or <code>foreachBatch</code></td>
+</tr>
+<tr>
+<td>Append-mode windowed query outputs nothing</td>
+<td>Watermark hasn't passed window end; stalled event time; idle partitions</td>
+<td><code>eventTime.watermark</code> in progress; data flowing on all partitions; consider Update mode or smaller delay; confirm <code>noDataMicroBatches</code> enabled</td>
+</tr>
+<tr>
+<td>Query falls steadily behind (lag grows)</td>
+<td>Processing slower than arrival</td>
+<td><code>processedRowsPerSecond</code> vs <code>inputRowsPerSecond</code>; scale executors/partitions, remove UDFs/shuffles, tune batch size, fix skew</td>
+</tr>
+<tr>
+<td>State size (<code>numRowsTotal</code>) grows without bound</td>
+<td>No watermark / watermark not advancing / Complete mode / high-cardinality key / dedup lacking event-time</td>
+<td>Add/repair watermark; include event time in keys; use <code>dropDuplicatesWithinWatermark</code>; bound join time constraints</td>
+</tr>
+<tr>
+<td>Executor OOM or long GC pauses on stateful query</td>
+<td>State on JVM heap</td>
+<td>Move to RocksDB; reduce state; increase memory; account native memory in overhead</td>
+</tr>
+<tr>
+<td>Container killed for memory with RocksDB</td>
+<td>Native memory exceeds overhead</td>
+<td>Raise <code>memoryOverhead</code>/off-heap budget; tune RocksDB memory</td>
+</tr>
+<tr>
+<td>Restart fails after changing <code>spark.sql.shuffle.partitions</code></td>
+<td>State partitions fixed at first start</td>
+<td>Restore original value, or start a new checkpoint and re-bootstrap</td>
+</tr>
+<tr>
+<td>Restart fails after code change</td>
+<td>Stateful operator/schema/source incompatibility with checkpoint</td>
+<td>Revert, or blue/green with a new checkpoint (§11)</td>
+</tr>
+<tr>
+<td>Duplicate rows in sink after a crash/restart</td>
+<td>Non-idempotent sink (blind append, Kafka sink) at replay point C</td>
+<td>Make writes idempotent (MERGE/upsert, batch-id tracking), or dedupe downstream</td>
+</tr>
+<tr>
+<td>Missing rows / "data may have been lost" error</td>
+<td>Kafka retention deleted offsets while query was down (<code>failOnDataLoss</code>)</td>
+<td>Reset deliberately (new checkpoint, chosen start), increase retention, shorten downtime; avoid blindly setting <code>failOnDataLoss=false</code></td>
+</tr>
+<tr>
+<td>Late events silently missing from results</td>
+<td>Beyond watermark delay → dropped</td>
+<td><code>numRowsDroppedByWatermark</code>; widen delay; fix upstream lateness; validate event-time clocks</td>
+</tr>
+<tr>
+<td>Left-outer stream-stream join results arrive very late</td>
+<td>Unmatched rows emitted only after watermark proves no match</td>
+<td>Expected; shrink watermark delay/time range if the business allows</td>
+</tr>
+<tr>
+<td>Join produces no output</td>
+<td>Missing/too-tight time constraint; watermarks not defined; wrong key</td>
+<td>Check join condition, constraint direction, watermark columns, event-time parsing</td>
+</tr>
+<tr>
+<td>Query rejected at start: unsupported operation</td>
+<td>e.g., Complete mode with non-aggregation, <code>limit</code>, <code>distinct</code>, non-aggregated sort, invalid join/mode combination</td>
+<td>Use supported equivalents (<code>dropDuplicates</code>, window + aggregation); review mode table</td>
+</tr>
+<tr>
+<td>Huge number of small output files</td>
+<td>Short trigger + many partitions</td>
+<td>Longer trigger, reduce partitions before write, compaction/OPTIMIZE</td>
+</tr>
+<tr>
+<td>Watermark declared but state still grows / Append output never appears</td>
+<td><code>withWatermark</code> on the wrong column, placed after the aggregation, or Complete mode</td>
+<td>Check the five conditions in §6.6</td>
+</tr>
+<tr>
+<td><code>session_window</code> query rejected</td>
+<td>Update mode, or no grouping column besides <code>session_window</code></td>
+<td>Use Append/Complete; add a key such as <code>user_id</code> (§5.3)</td>
+</tr>
+<tr>
+<td>Many tiny batches on a low-volume Kafka topic</td>
+<td>Default trigger fires on any new data</td>
+<td><code>minOffsetsPerTrigger</code> + <code>maxTriggerDelay</code>, or a longer <code>processingTime</code> trigger</td>
+</tr>
+<tr>
+<td>Batches slow down after executor churn on a stateful query</td>
+<td>State reloaded from checkpoint on new executors</td>
+<td>State locality settings (§7.3), stable executors, RocksDB with changelog checkpointing</td>
+</tr>
+<tr>
+<td>Very slow commits / high <code>walCommit</code></td>
+<td>Object-store checkpoint latency, small-file metadata</td>
+<td>Faster checkpoint storage, RocksDB changelog checkpointing, longer trigger</td>
+</tr>
+<tr>
+<td>First batch after start is enormous and fails</td>
+<td>Starting from <code>earliest</code> or after downtime without rate limit</td>
+<td>Set <code>maxOffsetsPerTrigger</code>/<code>maxFilesPerTrigger</code></td>
+</tr>
+<tr>
+<td>Same file processed twice / files missed</td>
+<td>Files not written atomically; mutated in place; path/glob changes</td>
+<td>Write elsewhere then move atomically; don't modify files after landing</td>
+</tr>
+<tr>
+<td>Results differ on replay</td>
+<td>Non-deterministic logic (<code>rand</code>, <code>uuid</code>, <code>current_timestamp</code>, external lookups)</td>
+<td>Derive values from event data; seed deterministically; avoid side-effecting UDFs</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="18-production-readiness-checklist">18. Production Readiness Checklist</h2>
+<p><strong>Correctness</strong></p>
+<ul>
+<li>Source is replayable; offsets managed by Spark's checkpoint.</li>
+<li>Sink is idempotent/transactional, or batch-id deduplication is implemented and tested.</li>
+<li>Transformations affecting state/output are deterministic.</li>
+<li>Event time parsed from data and validated (clamp absurd/future timestamps).</li>
+<li>Watermark delay chosen from measured lateness; <code>numRowsDroppedByWatermark</code> monitored.</li>
+</ul>
+<p><strong>State and evolution</strong></p>
+<ul>
+<li>Every stateful operator has a bounded-state mechanism (watermark + time key, TTL, or timeouts).</li>
+<li><code>spark.sql.shuffle.partitions</code> set deliberately <em>before</em> the first start; recorded in runbooks.</li>
+<li>State provider chosen (RocksDB for large state); native memory budgeted.</li>
+<li>Upgrade/evolution plan: which changes need a new checkpoint; blue/green procedure documented.</li>
+</ul>
+<p><strong>Operations</strong></p>
+<ul>
+<li>Unique, durable checkpoint per query on fault-tolerant storage; backups for critical queries.</li>
+<li>Driver supervised with automatic restart; stable capacity for driver/executors.</li>
+<li>Rate limits (<code>maxOffsetsPerTrigger</code>/<code>maxFilesPerTrigger</code>) set to survive restarts after downtime.</li>
+<li>Poison-record handling (dead-letter path; permissive parsing) so bad data doesn't cause restart loops.</li>
+<li>Kafka retention exceeds the longest tolerable outage; <code>failOnDataLoss</code> policy deliberate.</li>
+</ul>
+<p><strong>Observability</strong></p>
+<ul>
+<li><code>StreamingQueryListener</code>/metrics exported: lag, batch duration vs trigger, watermark progress, state rows/memory, dropped rows.</li>
+<li>Alerts on: lag growth, watermark stall, state growth, failed/stopped queries, batch duration approaching trigger interval.</li>
+</ul>
+<p><strong>Performance</strong></p>
+<ul>
+<li>Filters/projections before stateful operators; no UDFs on hot path; skew assessed.</li>
+<li>Small-file strategy defined for the sink.</li>
+<li>Capacity headroom for peak load (e.g., 2× steady state) and catch-up after outages.</li>
+</ul>
+<h2 id="19-common-misconceptions">19. Common Misconceptions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Misconception</th>
+<th>Reality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"The checkpoint saves my query logic."</td>
+<td>It saves <strong>offsets, progress, and state</strong> — not code. You supply the logic on restart, and it must be compatible with the checkpoint.</td>
+</tr>
+<tr>
+<td>"Spark Streaming is at-least-once by default."</td>
+<td>The engine's progress tracking supports exactly-once; you get <strong>at-least-once effects when the sink isn't idempotent</strong> (e.g., Kafka sink, blind appends).</td>
+</tr>
+<tr>
+<td>"The Kafka sink gives exactly-once."</td>
+<td>It does not use Kafka transactions; it's <strong>at-least-once</strong>. Dedupe downstream.</td>
+</tr>
+<tr>
+<td>"A watermark means anything later is dropped."</td>
+<td>It means data within the delay is <strong>guaranteed kept</strong>; older data <strong>may</strong> be dropped.</td>
+</tr>
+<tr>
+<td>"If a task fails, Spark reprocesses the whole micro-batch."</td>
+<td>Task failures are retried at the task/stage level. The batch is <strong>replayed from the offset log</strong> only after a driver/application failure.</td>
+</tr>
+<tr>
+<td>"Windowed Append-mode output appears when the window closes in wall-clock time."</td>
+<td>It appears when the <strong>watermark</strong> (event-time-driven) passes the window end — if event time stalls, nothing is emitted.</td>
+</tr>
+<tr>
+<td>"Changing <code>shuffle.partitions</code> is a harmless tuning step."</td>
+<td>For stateful queries it's <strong>fixed in the checkpoint</strong>; changing it breaks restart.</td>
+</tr>
+<tr>
+<td>"AQE will fix skew in my streaming query."</td>
+<td>Support is version- and workload-dependent: Spark 4.1+ can use AQE for stateless streaming workloads, while stateful micro-batch queries retain partition/state constraints and RTM does not support AQE in Spark 4.3. Confirm the final plan and handle skew not addressed by the engine.</td>
+</tr>
+<tr>
+<td>"Complete mode with a watermark will clean state."</td>
+<td>In Complete mode the full result is retained; <strong>the watermark can't reclaim it</strong>.</td>
+</tr>
+<tr>
+<td>"Backpressure is automatic."</td>
+<td>That's DStreams. In Structured Streaming you rate-limit with <code>maxOffsetsPerTrigger</code>/<code>maxFilesPerTrigger</code>.</td>
+</tr>
+<tr>
+<td>"Kappa means no batch ever."</td>
+<td>Kappa unifies <em>code and pipeline</em>; replay through the stream engine plays the role of batch reprocessing — and in Spark, <code>availableNow</code> makes incremental batch part of the same model.</td>
+</tr>
+<tr>
+<td>"Processing time is fine; it's simpler."</td>
+<td>It's fine for rough alerting but results are <strong>non-reproducible</strong> and break replay-based correctness.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="20-a-concise-mental-model">20. A Concise Mental Model</h2>
+<ol start="21">
+<li>Streaming Guarantee Review</li>
+</ol>
+<ul>
+<li><strong>Structured Streaming = your batch query, run incrementally.</strong> One DataFrame API, an unbounded input table, a result table, and an output mode that decides what leaves the engine.</li>
+<li><strong>Each trigger is an ordinary Spark job</strong> with extra bookkeeping: <em>plan offsets → log them → run (reading/writing versioned state) → commit to sink → log the commit.</em> Every guarantee flows from that ordering.</li>
+<li><strong>Offsets are written before work; commits after.</strong> That ordering makes every crash recoverable by <strong>replaying the same offsets</strong> — which is safe for state (versioned) and for sinks that are idempotent.</li>
+<li><strong>Exactly-once = replayable source + deterministic logic + idempotent sink.</strong> Remove any one and you're at <strong>at-least-once</strong>.</li>
+<li><strong>Event time + watermark</strong> make results correct and reproducible; the watermark is a <em>heuristic bound on lateness</em> that simultaneously controls <strong>when results are emitted</strong> and <strong>when state is freed</strong>. If it stops moving, outputs stop and state balloons.</li>
+<li><strong>State is the cost center.</strong> Stateful operators are bounded only by watermarks/time constraints/timeouts; their partition count is <strong>fixed at first start</strong>; their memory lives on heap (default) or in RocksDB.</li>
+<li><strong>Stream-stream joins buffer both sides</strong> until a time bound proves no more matches can arrive — outer joins pay for that in latency.</li>
+<li><strong>Evolve carefully:</strong> stateless changes are cheap; stateful or partition-count changes mean a new checkpoint and a planned backfill.</li>
+<li><strong>Pick the pattern to match the freshness need:</strong> batch or <code>availableNow</code> for hourly, Kappa-style streaming for seconds, Lambda only when two genuinely different computations are required — and in Spark, unify the code regardless.</li>
+<li><strong>Observe the watermark, the lag, the state size, and the dropped-row count.</strong> Those four numbers explain most production incidents.</li>
+</ul>
+<h2 id="21-streaming-guarantee-review-questions-to-ask-before-production">21. Streaming Guarantee Review: Questions to Ask Before Production</h2>
+<ol>
+<li>Is the source replayable for the retention period needed to recover from the longest outage?</li>
+<li>Is the checkpoint on durable, shared storage and unique to this query? Is the query plan/checkpoint compatible across upgrades?</li>
+<li>Does the sink support atomic commits, idempotent batch IDs, or transactions? What happens if the sink commits but Spark fails before writing the query commit log?</li>
+<li>Can the same <code>foreachBatch</code> callback run again for a batch? Does it use a deterministic idempotency key or transactional write?</li>
+<li>Are watermarks, late-data policy, state TTL/cleanup, and maximum state growth explicitly designed?</li>
+<li>Have you tested restart, checkpoint restore, source retention expiry, sink timeout, schema change, and duplicate delivery?</li>
+</ol>
+<p><strong>Interview rule:</strong> say “exactly-once” only after naming the source replay behavior, checkpoint/offset protocol, state recovery semantics, and sink commit/idempotency mechanism. Exactly-once is an end-to-end property of the complete system, not a toggle on <code>writeStream</code>.</p>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="07-Spark-SQL-Catalyst-Internals.html"><small>← Previous guide</small><strong>Spark SQL and Catalyst Internals: From Logical Plans to Execution</strong></a><a class="next" href="09-Fault-Tolerance.html"><small>Next guide →</small><strong>Apache Spark Fault Tolerance and Reliable Data Pipelines</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

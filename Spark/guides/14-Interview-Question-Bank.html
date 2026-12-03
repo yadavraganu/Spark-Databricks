@@ -1,0 +1,755 @@
+<!doctype html>
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Apache Spark Interview Question Bank: Junior to Senior — Apache Spark technical guide" name="description"/>
+<title>Apache Spark Interview Question Bank: Junior to Senior | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a aria-current="page" class="active" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="14-apache-spark-interview-question-bank-junior-to-senior">Apache Spark Interview Question Bank: Junior to Senior</h1><blockquote>
+<p><strong>How to use this bank:</strong> answer each question aloud in 1–3 minutes, then explain one real example, failure mode, or trade-off. The “what a strong answer covers” column is a grading rubric, not a complete textbook answer.</p>
+<p><strong>How to use this bank:</strong> answer with a definition, the execution or correctness consequence, one trade-off, and—where practical—the evidence you would inspect. The rubric is a guide to what a strong answer includes, not a script to memorize.</p>
+<p><strong>Core study guides:</strong> <a href="01-Core-Architecture.html">architecture</a>, <a href="02-RDDs-DataFrames-Datasets.html">programming APIs</a>, <a href="03-Partitioning-Shuffling.html">shuffle</a>, <a href="04-Joins.html">joins</a>, <a href="05-Memory-Management.html">memory</a>, <a href="06-Performance-Tuning.html">performance</a>, <a href="07-Spark-SQL-Catalyst-Internals.html">Catalyst</a>, <a href="08-Structured-Streaming.html">streaming</a>, <a href="09-Fault-Tolerance.html">fault tolerance</a>, <a href="10-Cluster-Resource-Tuning.html">resource tuning</a>, <a href="11-Debugging-Monitoring.html">debugging</a>, <a href="12-Architecture-Design-Tradeoffs.html">architecture trade-offs</a>, <a href="13-Scenario-Based-System-Design.html">system-design scenarios</a>.</p>
+</blockquote>
+<h2 id="1-junior-foundations-and-apis">1. Junior — Foundations and APIs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align:right">#</th>
+<th>Question</th>
+<th>What a strong answer covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td>What is Apache Spark?</td>
+<td>Distributed data-parallel engine; driver/executors; batch, SQL, streaming, APIs; not a database or storage system.</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td>Explain driver, executor, and cluster manager.</td>
+<td>Driver plans/schedules; executors run tasks and store blocks; cluster manager allocates resources.</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td>What is a Spark application?</td>
+<td>One driver and SparkContext with its executors; isolated application lifecycle.</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td>What is the difference between SparkContext and SparkSession?</td>
+<td>Context connects to cluster and exposes RDD/scheduler functionality; session is SQL/DataFrame entry point wrapping context.</td>
+</tr>
+<tr>
+<td style="text-align:right">5</td>
+<td>What are RDD, DataFrame, and Dataset?</td>
+<td>Distributed collection vs schema table vs JVM typed Dataset; Python does not have typed Dataset[T].</td>
+</tr>
+<tr>
+<td style="text-align:right">6</td>
+<td>What is lazy evaluation?</td>
+<td>Transformations construct lineage/plan; action or write triggers execution and optimization.</td>
+</tr>
+<tr>
+<td style="text-align:right">7</td>
+<td>Give examples of transformations and actions.</td>
+<td><code>filter</code>, <code>map</code>, <code>select</code>, <code>groupBy</code> vs <code>count</code>, <code>collect</code>, <code>show</code>, <code>write</code>; note show is action.</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td>What is a partition?</td>
+<td>Logical unit of parallel work; task per partition per stage attempt; not tied permanently to executor.</td>
+</tr>
+<tr>
+<td style="text-align:right">9</td>
+<td>What is a task?</td>
+<td>Smallest scheduled unit; processes one partition for one stage attempt.</td>
+</tr>
+<tr>
+<td style="text-align:right">10</td>
+<td>What are job, stage, and task?</td>
+<td>Action creates job; shuffles split stages; tasks operate on partitions.</td>
+</tr>
+<tr>
+<td style="text-align:right">11</td>
+<td>What is lineage?</td>
+<td>Dependency graph used to recompute lost partitions; checkpoint can truncate lineage.</td>
+</tr>
+<tr>
+<td style="text-align:right">12</td>
+<td>What is the difference between RDD and DataFrame?</td>
+<td>DataFrame structured/optimizer-visible; RDD lower-level objects/custom operations; prefer DataFrame for ETL.</td>
+</tr>
+<tr>
+<td style="text-align:right">13</td>
+<td>What is <code>map</code> vs <code>flatMap</code>?</td>
+<td>One output vs zero-to-many outputs per input.</td>
+</tr>
+<tr>
+<td style="text-align:right">14</td>
+<td>What is <code>mapPartitions</code>?</td>
+<td>Function per partition; amortize setup; task retries/speculation may rerun side effects.</td>
+</tr>
+<tr>
+<td style="text-align:right">15</td>
+<td>What is <code>reduceByKey</code> vs <code>groupByKey</code>?</td>
+<td>Map-side combine vs shuffling all values; choose aggregate primitive for reductions.</td>
+</tr>
+<tr>
+<td style="text-align:right">16</td>
+<td>What is a DataFrame schema?</td>
+<td>Column names/types/nullability metadata; explicit schema helps ingestion stability.</td>
+</tr>
+<tr>
+<td style="text-align:right">17</td>
+<td>Why use <code>select</code> and <code>filter</code> early?</td>
+<td>Reduce read/transport/work; enable column pruning and predicate pushdown where source supports it.</td>
+</tr>
+<tr>
+<td style="text-align:right">18</td>
+<td>What is a Spark SQL temporary view?</td>
+<td>Session-scoped logical view; not necessarily materialized or cached.</td>
+</tr>
+<tr>
+<td style="text-align:right">19</td>
+<td>What is a UDF?</td>
+<td>User-defined expression; Python boundary/optimizer visibility costs; use built-ins first.</td>
+</tr>
+<tr>
+<td style="text-align:right">20</td>
+<td>Why is <code>collect()</code> dangerous?</td>
+<td>Brings all rows to driver; memory/network bottleneck; use bounded sample/aggregation/write.</td>
+</tr>
+<tr>
+<td style="text-align:right">21</td>
+<td>What does <code>cache()</code> do?</td>
+<td>Persists computed partitions lazily using default storage level; data can be evicted/lost; unpersist.</td>
+</tr>
+<tr>
+<td style="text-align:right">22</td>
+<td>What is the difference between <code>repartition</code> and <code>coalesce</code>?</td>
+<td>Shuffle/rebalance vs narrow partition reduction that can retain skew.</td>
+</tr>
+<tr>
+<td style="text-align:right">23</td>
+<td>What is Parquet and why is it common with Spark?</td>
+<td>Columnar, compressed, typed, column pruning and statistics; compare to CSV/JSON row parsing.</td>
+</tr>
+<tr>
+<td style="text-align:right">24</td>
+<td>What is the difference between <code>union</code> and <code>unionByName</code>?</td>
+<td>Position vs column-name alignment; schema compatibility and missing columns.</td>
+</tr>
+<tr>
+<td style="text-align:right">25</td>
+<td>How do you handle NULL values?</td>
+<td>SQL three-valued logic; <code>isNull</code>, <code>coalesce</code>, null-safe equality; do not silently convert to zero.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="junior-practical-checks">Junior practical checks</h3>
+<ul>
+<li>Write a filter/select/groupBy aggregation using <code>pyspark.sql.functions</code>.</li>
+<li>Read a CSV with an explicit schema and write Parquet.</li>
+<li>Explain why calling <code>collect()</code> on 500 million rows is unsafe.</li>
+<li>Explain how a <code>withColumn()</code> transformation can be lazy even though Python code has run.</li>
+</ul>
+<hr/>
+<h2 id="2-mid-level-execution-shuffle-joins-and-performance">2. Mid-Level — Execution, Shuffle, Joins, and Performance</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align:right">#</th>
+<th>Question</th>
+<th>What a strong answer covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">26</td>
+<td>What causes a shuffle?</td>
+<td>Wide dependencies such as groupBy, join, distinct, repartition; network + disk + serialization costs.</td>
+</tr>
+<tr>
+<td style="text-align:right">27</td>
+<td>What is narrow vs wide transformation?</td>
+<td>Output partition depends on one/few input partitions vs many/all; stage pipelining vs shuffle boundary.</td>
+</tr>
+<tr>
+<td style="text-align:right">28</td>
+<td>How does Spark execute a job?</td>
+<td>Driver builds DAG; DAGScheduler creates stages; TaskScheduler assigns tasks; executor runs and reports.</td>
+</tr>
+<tr>
+<td style="text-align:right">29</td>
+<td>What is a shuffle map stage?</td>
+<td>Map tasks write outputs partitioned for downstream reduce partitions; output fetched later.</td>
+</tr>
+<tr>
+<td style="text-align:right">30</td>
+<td>What is <code>spark.sql.shuffle.partitions</code>?</td>
+<td>Default SQL shuffle partition count; not source partition count; AQE can alter eligible post-shuffle count.</td>
+</tr>
+<tr>
+<td style="text-align:right">31</td>
+<td>How do you choose partition count?</td>
+<td>Data size, target partition size, task duration, cores, skew, shuffle, source splitting; benchmark.</td>
+</tr>
+<tr>
+<td style="text-align:right">32</td>
+<td>Why can a 20 GB gzip file use one task?</td>
+<td>Gzip text stream generally unsplittable; need splittable input/format or upstream splitting.</td>
+</tr>
+<tr>
+<td style="text-align:right">33</td>
+<td>How is file input partitioning determined?</td>
+<td>File size/splittability, maxPartitionBytes, open cost, file grouping, source-specific rules.</td>
+</tr>
+<tr>
+<td style="text-align:right">34</td>
+<td>What is AQE?</td>
+<td>Runtime re-optimization at query-stage boundaries using materialized statistics; coalescing, skew handling, runtime broadcast.</td>
+</tr>
+<tr>
+<td style="text-align:right">35</td>
+<td>Does AQE fix all skew?</td>
+<td>No; supported cases/thresholds only; hot keys and non-SQL/RDD or other workloads may need data handling/salting.</td>
+</tr>
+<tr>
+<td style="text-align:right">36</td>
+<td>Explain broadcast hash join.</td>
+<td>Broadcast build relation; avoid shuffling streamed side; driver and executor memory risk; join-type restrictions.</td>
+</tr>
+<tr>
+<td style="text-align:right">37</td>
+<td>Explain sort-merge join.</td>
+<td>Shuffle both sides by key, sort each partition, merge; common for large equi-joins; skew/spill issues.</td>
+</tr>
+<tr>
+<td style="text-align:right">38</td>
+<td>Explain shuffle hash join.</td>
+<td>Shuffle both sides; hash-build smaller partition; per-partition memory sensitivity; planner/hint criteria.</td>
+</tr>
+<tr>
+<td style="text-align:right">39</td>
+<td>What is broadcast nested-loop join?</td>
+<td>Nested-loop comparisons with broadcast side; can support non-equi and some outer cases; potentially expensive.</td>
+</tr>
+<tr>
+<td style="text-align:right">40</td>
+<td>Why can a small table still fail to broadcast?</td>
+<td>Serialized/build size, timeout, driver memory, executor memory, stats inaccurate, unsupported join type.</td>
+</tr>
+<tr>
+<td style="text-align:right">41</td>
+<td>What is a left semi join?</td>
+<td>Return left rows with a match; no right columns; equivalent to existence semantics when NULL semantics align.</td>
+</tr>
+<tr>
+<td style="text-align:right">42</td>
+<td>What is a left anti join?</td>
+<td>Return left rows without a match; compare carefully with <code>NOT IN</code> when NULL appears.</td>
+</tr>
+<tr>
+<td style="text-align:right">43</td>
+<td>How can duplicate keys affect a join?</td>
+<td>Multiplicative cardinality; m×n pair explosion per key; validate uniqueness and grain.</td>
+</tr>
+<tr>
+<td style="text-align:right">44</td>
+<td>What is data skew?</td>
+<td>Unequal key/partition distribution; few tasks dominate; inspect per-task shuffle size/duration.</td>
+</tr>
+<tr>
+<td style="text-align:right">45</td>
+<td>How do you fix skew?</td>
+<td>AQE skew join where applicable; filter invalid hot keys; split hot keys; salting with small-side replication; redesign key.</td>
+</tr>
+<tr>
+<td style="text-align:right">46</td>
+<td>What is dynamic partition pruning?</td>
+<td>Runtime filtering of partitioned fact-side scans using selective dimension-side values, when supported.</td>
+</tr>
+<tr>
+<td style="text-align:right">47</td>
+<td>What is bucketing?</td>
+<td>Hash-based table layout; may reduce shuffle in compatible joins, but depends on metadata and planning.</td>
+</tr>
+<tr>
+<td style="text-align:right">48</td>
+<td>What is predicate pushdown?</td>
+<td>Send filter to source so fewer rows are read; verify source support and pushed filters in plan.</td>
+</tr>
+<tr>
+<td style="text-align:right">49</td>
+<td>What is column pruning?</td>
+<td>Read only required columns from columnar source; inspect scan schema.</td>
+</tr>
+<tr>
+<td style="text-align:right">50</td>
+<td>What is the difference between cache and checkpoint?</td>
+<td>Cache is performance reuse/evictable; checkpoint materializes durable lineage/state boundary.</td>
+</tr>
+<tr>
+<td style="text-align:right">51</td>
+<td>What is the Spark UI SQL tab useful for?</td>
+<td>Query execution plan, operator metrics, stages, shuffle, final AQE plan.</td>
+</tr>
+<tr>
+<td style="text-align:right">52</td>
+<td>What is <code>explain("formatted")</code>?</td>
+<td>Physical-plan details; not necessarily final AQE plan before execution.</td>
+</tr>
+<tr>
+<td style="text-align:right">53</td>
+<td>How do you investigate a slow stage?</td>
+<td>Task distribution, shuffle, spill, GC, input/output, skew, executor loss, CPU/network/source.</td>
+</tr>
+<tr>
+<td style="text-align:right">54</td>
+<td>What are small files and why do they hurt?</td>
+<td>Metadata/listing/planning/open/task overhead; compact and control output writer layout.</td>
+</tr>
+<tr>
+<td style="text-align:right">55</td>
+<td>What is the difference between <code>partitionBy</code> and <code>repartition</code>?</td>
+<td>Directory/table partitioning on write vs distributed task partitioning/shuffle in memory.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="mid-level-practical-checks">Mid-level practical checks</h3>
+<ul>
+<li>Inspect a physical plan and identify <code>Exchange</code>, <code>BroadcastExchange</code>, and the join operator.</li>
+<li>Explain why a broadcast hint can make a query worse.</li>
+<li>Given a stage where two tasks take 30× longer, identify the metrics and key-frequency checks to run.</li>
+<li>Design a safe output layout that avoids one file per tiny upstream partition.</li>
+</ul>
+<hr/>
+<h2 id="3-senior-memory-reliability-streaming-and-operations">3. Senior — Memory, Reliability, Streaming, and Operations</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align:right">#</th>
+<th>Question</th>
+<th>What a strong answer covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">56</td>
+<td>Explain Unified Memory Manager.</td>
+<td>Execution/storage share managed pool; eviction direction and storage threshold; user/native memory outside pool.</td>
+</tr>
+<tr>
+<td style="text-align:right">57</td>
+<td>What is executor memory overhead?</td>
+<td>Container memory beyond heap; native, direct buffers, thread stacks, Python workers; platform/version factors.</td>
+</tr>
+<tr>
+<td style="text-align:right">58</td>
+<td>Why can executor be OOMKilled while heap looks healthy?</td>
+<td>Container RSS includes Python, native, direct buffers, RocksDB, off-heap, overhead; inspect process tree.</td>
+</tr>
+<tr>
+<td style="text-align:right">59</td>
+<td>How do Python workers affect executor sizing?</td>
+<td>Separate processes, concurrent tasks, Arrow/pandas working sets; per-process peaks multiply.</td>
+</tr>
+<tr>
+<td style="text-align:right">60</td>
+<td>What does Kryo improve?</td>
+<td>Serialization for RDD/object workflows; not a universal DataFrame SQL serialization switch; benchmark.</td>
+</tr>
+<tr>
+<td style="text-align:right">61</td>
+<td>What is Tungsten?</td>
+<td>Execution-engine effort: compact binary rows, memory management, codegen; not simply “off-heap mode.”</td>
+</tr>
+<tr>
+<td style="text-align:right">62</td>
+<td>What happens when a task fails?</td>
+<td>Retry within task failure limits; deterministic vs data errors; stage/application failure path.</td>
+</tr>
+<tr>
+<td style="text-align:right">63</td>
+<td>What happens when an executor is lost?</td>
+<td>Running tasks rerun; cached blocks lost; shuffle outputs may need recomputation unless retained/available.</td>
+</tr>
+<tr>
+<td style="text-align:right">64</td>
+<td>What is a FetchFailedException?</td>
+<td>Downstream cannot fetch shuffle block; scheduler resubmits upstream map stage; identify executor/disk/network loss.</td>
+</tr>
+<tr>
+<td style="text-align:right">65</td>
+<td>What is speculative execution?</td>
+<td>Run duplicate attempt for slow task; helps stragglers, not deterministic slow logic; side effects must be safe.</td>
+</tr>
+<tr>
+<td style="text-align:right">66</td>
+<td>What is the role of output committers?</td>
+<td>Prevent partial/duplicate output publication; filesystem/committer-specific atomicity.</td>
+</tr>
+<tr>
+<td style="text-align:right">67</td>
+<td>Explain Spark checkpointing in Structured Streaming.</td>
+<td>Offset log, commit log, state store versions; restart source offsets and state from checkpoint.</td>
+</tr>
+<tr>
+<td style="text-align:right">68</td>
+<td>Is Structured Streaming exactly-once?</td>
+<td>Engine processing semantics vs end-to-end effects; source replay, state, sink transaction/idempotency.</td>
+</tr>
+<tr>
+<td style="text-align:right">69</td>
+<td>Why is Kafka sink at-least-once?</td>
+<td>Retry/commit failure window; downstream idempotency/transaction strategy needed.</td>
+</tr>
+<tr>
+<td style="text-align:right">70</td>
+<td>What is a watermark?</td>
+<td>Event-time progress estimate and late-data/state cleanup bound; not a guarantee of all late records being accepted.</td>
+</tr>
+<tr>
+<td style="text-align:right">71</td>
+<td>Watermark vs processing time?</td>
+<td>Event timestamp from records vs wall-clock processing; late arrivals and out-of-order data semantics.</td>
+</tr>
+<tr>
+<td style="text-align:right">72</td>
+<td>What is stateful streaming?</td>
+<td>Maintains state across triggers; aggregation, dedup, stream-stream joins, keyed state; checkpoint/state store.</td>
+</tr>
+<tr>
+<td style="text-align:right">73</td>
+<td>How do you avoid unbounded streaming state?</td>
+<td>Watermark, event-time key, time constraints, TTL/timeouts, bounded cardinality, output mode.</td>
+</tr>
+<tr>
+<td style="text-align:right">74</td>
+<td>HDFS state store vs RocksDB?</td>
+<td>JVM map vs native RocksDB, GC trade-off, disk and container memory budgets, changelog checkpointing.</td>
+</tr>
+<tr>
+<td style="text-align:right">75</td>
+<td>What changes if a stateful checkpoint's shuffle partition count changes?</td>
+<td>Checkpoint/state compatibility; cannot casually repartition; controlled migration or new checkpoint/replay.</td>
+</tr>
+<tr>
+<td style="text-align:right">76</td>
+<td>What is <code>foreachBatch</code>?</td>
+<td>Micro-batch callback; batch DataFrame; retries can repeat; idempotent sink or transactions required.</td>
+</tr>
+<tr>
+<td style="text-align:right">77</td>
+<td>What is the difference between continuous processing and Real-time Mode?</td>
+<td>Separate execution modes/generations, guarantees, operator support; RTM version boundaries.</td>
+</tr>
+<tr>
+<td style="text-align:right">78</td>
+<td>Does Spark 4.3 support stateful RTM in PySpark?</td>
+<td>Limited support; JVM <code>transformWithState</code> in RTM, not PySpark counterpart; check operator matrix.</td>
+</tr>
+<tr>
+<td style="text-align:right">79</td>
+<td>Does AQE work in Structured Streaming?</td>
+<td>Spark 4.1+ AQE for stateless streaming workloads; stateful micro-batch limitations; not in RTM as of 4.3.</td>
+</tr>
+<tr>
+<td style="text-align:right">80</td>
+<td>How do you design CDC/SCD2?</td>
+<td>Source order/LSN, idempotency, deletes, effective intervals, atomic merge, late/out-of-order handling.</td>
+</tr>
+<tr>
+<td style="text-align:right">81</td>
+<td>How do you design a safe backfill with a live stream?</td>
+<td>Isolated staging/new target, partition ownership, source precedence, transaction, reconciliation.</td>
+</tr>
+<tr>
+<td style="text-align:right">82</td>
+<td>How do you size executors?</td>
+<td>Task concurrency, CPU/memory per task, heap vs overhead/native, disk/network, failure isolation; workload benchmark.</td>
+</tr>
+<tr>
+<td style="text-align:right">83</td>
+<td>When is dynamic allocation beneficial or harmful?</td>
+<td>Variable workloads and utilization vs executor ramp-up, locality, shuffle service, streaming/state behavior.</td>
+</tr>
+<tr>
+<td style="text-align:right">84</td>
+<td>How do you operate a multi-tenant Spark cluster?</td>
+<td>Isolation, queues/pools, quotas, job clusters, auth, noisy-neighbor, cost/observability.</td>
+</tr>
+<tr>
+<td style="text-align:right">85</td>
+<td>How do you make a Spark pipeline idempotent?</td>
+<td>Stable keys/run IDs, deterministic transformations, atomic/merge writes, staged publish, replay tests.</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="4-architecture-and-system-design">4. Architecture and System Design</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align:right">#</th>
+<th>Question</th>
+<th>What a strong answer covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">86</td>
+<td>Design a 1 TB/day lakehouse ingestion pipeline.</td>
+<td>Requirements, raw/silver/gold, incremental ingestion, file layout, quality, transactions, orchestration, monitoring.</td>
+</tr>
+<tr>
+<td style="text-align:right">87</td>
+<td>When do you choose Spark vs Flink?</td>
+<td>Throughput/latency, state semantics, ecosystem, operational skill, connector support, cost.</td>
+</tr>
+<tr>
+<td style="text-align:right">88</td>
+<td>Explain Lambda vs Kappa architecture.</td>
+<td>Two computation paths vs replayable stream path; consistency and operational trade-offs.</td>
+</tr>
+<tr>
+<td style="text-align:right">89</td>
+<td>Design near-real-time clickstream analytics.</td>
+<td>Kafka, event time, dedup/watermark, aggregation, sink, replay, lag and state monitoring.</td>
+</tr>
+<tr>
+<td style="text-align:right">90</td>
+<td>Design SCD Type 2 processing with CDC.</td>
+<td>Event order, no-op changes, close/insert, deletes, atomicity, late events, constraints.</td>
+</tr>
+<tr>
+<td style="text-align:right">91</td>
+<td>How would you maintain a seven-year table efficiently?</td>
+<td>Retention, partitioning, compaction, lifecycle, stats, query patterns, backfill.</td>
+</tr>
+<tr>
+<td style="text-align:right">92</td>
+<td>How do you handle source schema evolution?</td>
+<td>Contracts, compatible changes, explicit schema, versioning, quarantine, rollout.</td>
+</tr>
+<tr>
+<td style="text-align:right">93</td>
+<td>How do you recover if object storage/checkpoint is unavailable?</td>
+<td>Durable storage, retry/fallback, RPO/RTO, source retention, backup/DR.</td>
+</tr>
+<tr>
+<td style="text-align:right">94</td>
+<td>How do you control cost without missing SLA?</td>
+<td>Workload separation, scheduled vs always-on, autoscaling, file layout, cost/interval, retry rate.</td>
+</tr>
+<tr>
+<td style="text-align:right">95</td>
+<td>How do you secure sensitive lakehouse data?</td>
+<td>Workload identities, storage and catalog authorization, encryption, PII controls, audit, network boundaries.</td>
+</tr>
+<tr>
+<td style="text-align:right">96</td>
+<td>How do you design a shared compute platform?</td>
+<td>Tenant isolation, policies, quotas, standard runtime, cost tagging, logs/metrics, platform ownership.</td>
+</tr>
+<tr>
+<td style="text-align:right">97</td>
+<td>When would you not use Spark?</td>
+<td>Dataset scale and latency, interactive serving, OLTP, simpler engine alternatives.</td>
+</tr>
+<tr>
+<td style="text-align:right">98</td>
+<td>Explain a data contract.</td>
+<td>Schema, semantics, keys, null policy, SLA, ownership, compatibility, quality rules.</td>
+</tr>
+<tr>
+<td style="text-align:right">99</td>
+<td>How would you choose a table format?</td>
+<td>Workload operations, transactions, concurrency, multi-engine needs, catalog, compatibility, maintenance.</td>
+</tr>
+<tr>
+<td style="text-align:right">100</td>
+<td>Design an end-to-end reliability model.</td>
+<td>Retry levels, source replay, checkpoint, idempotent sink, backfill, reconciliation, observability, DR.</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="5-hands-on-debugging-questions">5. Hands-on / Debugging Questions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align:right">#</th>
+<th>Prompt</th>
+<th>Expected approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">101</td>
+<td>A job has 2,000 tasks and only three are slow.</td>
+<td>Inspect skew, per-task shuffle/input bytes, hot keys, stragglers, executor health.</td>
+</tr>
+<tr>
+<td style="text-align:right">102</td>
+<td>A stage has 1 task for a 15 GB CSV.</td>
+<td>Check compression codec/splittability and file layout; convert/split upstream.</td>
+</tr>
+<tr>
+<td style="text-align:right">103</td>
+<td>Driver crashes during <code>collect()</code>.</td>
+<td>Bound driver results; aggregate or write distributed; increase driver only if justified.</td>
+</tr>
+<tr>
+<td style="text-align:right">104</td>
+<td>Executors die with exit 137.</td>
+<td>Container memory vs heap; process tree, Python/native, overhead, per-task memory.</td>
+</tr>
+<tr>
+<td style="text-align:right">105</td>
+<td>A join unexpectedly returns 10× more rows.</td>
+<td>Validate duplicate keys, many-to-many cardinality, condition, casts, NULL semantics.</td>
+</tr>
+<tr>
+<td style="text-align:right">106</td>
+<td>Streaming query's state rows keep growing.</td>
+<td>Check watermark progress, event-time distribution, key cardinality, output mode, state operator metrics.</td>
+</tr>
+<tr>
+<td style="text-align:right">107</td>
+<td>Restart causes <code>AnalysisException</code> with old checkpoint.</td>
+<td>Query/checkpoint compatibility, source/schema/operator changes, partition metadata; migration/replay plan.</td>
+</tr>
+<tr>
+<td style="text-align:right">108</td>
+<td>Output has thousands of tiny files.</td>
+<td>Writer partition count, partitionBy cardinality, trigger frequency; compact and redesign layout.</td>
+</tr>
+<tr>
+<td style="text-align:right">109</td>
+<td>Broadcast join times out.</td>
+<td>Broadcast build stage and timeout; stats/actual bytes; upstream filter cost; driver/executor resource.</td>
+</tr>
+<tr>
+<td style="text-align:right">110</td>
+<td>Query slowed after Spark upgrade.</td>
+<td>Compare Spark/Java/Scala/connector versions, ANSI default, plan changes, config defaults, code compatibility.</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="6-behavioral-and-project-deep-dive-prompts">6. Behavioral and Project Deep-Dive Prompts</h2>
+<p>Prepare a real project story for each:</p>
+<ol>
+<li>A Spark performance issue you diagnosed. What was the evidence, root cause, change, and measured before/after result?</li>
+<li>A data-quality or correctness issue that reached production. How did you detect, contain, and prevent recurrence?</li>
+<li>A Spark job or streaming query that failed repeatedly. How did you determine whether the issue was code, data, resource, or infrastructure?</li>
+<li>An architecture decision where Spark was not the best fit. What did you choose instead and why?</li>
+<li>A migration between Spark versions, cluster managers, or table formats. What compatibility risks did you test?</li>
+<li>A cost reduction you delivered. Which cost metric changed, and did the SLA or correctness regress?</li>
+<li>A disagreement about partitioning, join strategy, streaming, or table design. How did you resolve it using measurements?</li>
+<li>A backfill or replay that had to coexist with live data. How did you prevent overwrites and duplicates?</li>
+</ol>
+<p>Use the STAR structure (Situation, Task, Action, Result), but include technical evidence: input volume, runtime, task count, shuffle/spill, latency, failure rate, or cost.</p>
+<hr/>
+<h2 id="7-model-answer-patterns-what-good-sounds-like">7. Model Answer Patterns: What Good Sounds Like</h2>
+<p>The rubrics above are deliberately concise. Use the patterns below to turn a one-line definition into a credible engineering answer. Avoid quoting defaults unless the question explicitly asks for them and the target version is known.</p>
+<h3 id="example-why-can-a-spark-job-be-slow-even-when-the-cluster-has-many-executors">Example: Why can a Spark job be slow even when the cluster has many executors?</h3>
+<p>Start by identifying the slow stage. If only a few tasks dominate, investigate skew or stragglers; if all tasks are slow, inspect CPU, scan/shuffle I/O, spill, GC, and external-system latency. Confirm the physical plan, compare task metrics and input sizes, then change one cause-specific lever. More executors do not split a single skewed partition automatically and can increase scheduling or I/O pressure.</p>
+<h3 id="example-when-would-you-broadcast-a-join-side">Example: When would you broadcast a join side?</h3>
+<p>Use a broadcast hash join when the filtered build side is small enough to collect on the driver and hold on each executor, and the join type supports that strategy. Confirm actual size and plan, not only source file size. Broadcasting avoids shuffling the large side, but an oversized or slow-to-build broadcast can fail or consume memory. For large-large joins, sort-merge is often the robust strategy; inspect skew and shuffle volume instead of forcing broadcast.</p>
+<h3 id="example-what-does-a-watermark-guarantee">Example: What does a watermark guarantee?</h3>
+<p>A watermark is an event-time progress threshold that lets Spark bound state and decide when some late records may no longer be accepted. It is not a wall-clock timer and does not guarantee that every record within an arbitrary lateness window will be emitted. The result depends on the watermark delay, observed event times across input partitions, operator semantics, and output mode. Monitor watermark progress and dropped-row metrics.</p>
+<h3 id="example-how-do-you-make-a-batch-pipeline-safe-to-rerun">Example: How do you make a batch pipeline safe to rerun?</h3>
+<p>Define the input interval and business key, make transformations deterministic, validate the staged result, and publish with a transactional merge/overwrite strategy whose semantics are explicit. Prove that a repeated run does not create duplicate business records and that a failed run cannot expose a partial result. A Spark task retry is not the same as an application rerun; external writes need their own idempotency or transaction boundary.</p>
+<h3 id="example-how-do-you-claim-exactly-once-streaming-effects">Example: How do you claim exactly-once streaming effects?</h3>
+<p>Name the replayable source and its retention, the checkpointed offset/state protocol, deterministic transformation logic, and the sink's transactional or idempotent commit mechanism. Describe the failure window where the sink succeeds but Spark has not committed batch progress. If the sink can apply the same batch twice, the end-to-end effect is not exactly-once without a deduplication or transaction strategy.</p>
+<h3 id="example-how-would-you-debug-an-executor-oom">Example: How would you debug an executor out-of-memory failure?</h3><p>I would first distinguish a JVM heap <code>OutOfMemoryError</code> from a container being killed for exceeding its memory limit. Then I would locate the failed stage and compare task-level shuffle read, spill, GC time, and duration. If one task is much larger, I would investigate skew or an oversized per-key operation. If all tasks show high pressure, I would inspect concurrency, caching, and each memory consumer, including Python workers and native memory. I would make one targeted change, rerun the same input, and compare both correctness and resource metrics. I would not begin by increasing executor memory without identifying the consumer.</p><h3 id="example-what-does-exchange-mean-in-a-physical-plan">Example: What does an <code>Exchange</code> operator mean in a physical plan?</h3><p><code>Exchange</code> usually marks a redistribution boundary. Spark moves data between partitions so the next operator can meet its requirements—for example, grouping by a key or bringing matching join keys together. That movement commonly creates network and disk I/O, so I would ask why the redistribution is required, how many bytes it moves, and whether an earlier filter or projection could reduce the data first. An <code>Exchange</code> is not automatically bad: a distributed aggregation or large-large join may need it. I would use the plan and stage metrics together before trying to remove it.</p><h3 id="example-how-would-you-handle-a-hot-key-in-a-large-large-join">Example: How would you handle a hot key in a large-large join?</h3><p>I would first prove that the join is skewed by comparing key frequencies and task-level shuffle metrics. I would verify join-key uniqueness and expected output cardinality before changing the strategy. If the filtered build side is small enough, a broadcast join may avoid shuffling the large side. If both sides are large, I would check whether AQE can split skewed partitions. For a small number of known hot keys, selective salting can spread work, but I would apply the same salt expansion carefully to the matching side so that no matches are lost or multiplied incorrectly. I would compare row counts and business aggregates after the change.</p><h2 id="8-final-interview-scorecard">8. Final Interview Scorecard</h2>
+<p>Score yourself 0–2 on each area (0 = cannot explain, 1 = theory only, 2 = can explain with evidence and trade-offs).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th style="text-align:right">Score / 2</th>
+<th>Evidence you should be able to provide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Architecture and execution model</td>
+<td style="text-align:right"></td>
+<td>Trace an action from driver to tasks and stages</td>
+</tr>
+<tr>
+<td>PySpark / DataFrame APIs</td>
+<td style="text-align:right"></td>
+<td>Write correct transformations and handle NULL/types</td>
+</tr>
+<tr>
+<td>Partitioning and shuffle</td>
+<td style="text-align:right"></td>
+<td>Diagnose a shuffle/skew issue using UI metrics</td>
+</tr>
+<tr>
+<td>Joins and SQL optimizer</td>
+<td style="text-align:right"></td>
+<td>Read plan and justify strategy</td>
+</tr>
+<tr>
+<td>Memory and resource sizing</td>
+<td style="text-align:right"></td>
+<td>Distinguish heap OOM vs container OOM</td>
+</tr>
+<tr>
+<td>Performance engineering</td>
+<td style="text-align:right"></td>
+<td>Show measured improvement, not config folklore</td>
+</tr>
+<tr>
+<td>Fault tolerance</td>
+<td style="text-align:right"></td>
+<td>Explain retry and sink failure windows</td>
+</tr>
+<tr>
+<td>Structured Streaming</td>
+<td style="text-align:right"></td>
+<td>Explain event time, watermark, state, checkpoint, sink semantics</td>
+</tr>
+<tr>
+<td>Architecture and data modeling</td>
+<td style="text-align:right"></td>
+<td>Design batch/CDC/lakehouse system with trade-offs</td>
+</tr>
+<tr>
+<td>Production operations</td>
+<td style="text-align:right"></td>
+<td>Monitoring, runbooks, cost, security, backfill</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Target:</strong> junior roles require strong foundations and practical API fluency; mid-level roles require independent debugging and performance work; senior roles require correctness, system design, operational ownership, and reasoned trade-offs. A high score is not memorizing every config default—it is knowing how to verify the right value for the deployed release.</p>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="13-Scenario-Based-System-Design.html"><small>← Previous guide</small><strong>Apache Spark Scenario-Based System Design for Data Engineer Interviews</strong></a><a class="next" href="15-Hands-On-Labs-and-Capstone.html"><small>Next guide →</small><strong>Apache Spark Hands-on Labs and Capstone</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>

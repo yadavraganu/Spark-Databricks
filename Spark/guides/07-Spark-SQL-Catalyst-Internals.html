@@ -1,0 +1,361 @@
+<!doctype html>
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#15243a" name="theme-color"/>
+<meta content="Spark SQL and Catalyst Internals: From Logical Plans to Execution — Apache Spark technical guide" name="description"/>
+<title>Spark SQL and Catalyst Internals: From Logical Plans to Execution | Apache Spark Guides</title>
+<link href="../assets/theme.css" rel="stylesheet"/>
+</head><body>
+<header class="topbar">
+<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
+<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
+</header>
+<div class="layout">
+<aside aria-label="Guide navigation" class="sidebar">
+<div class="side-kicker">Learning path</div>
+<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
+<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a aria-current="page" class="active" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
+<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
+</aside>
+<main class="main"><div class="main-inner">
+<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+<article class="markdown-body"><h1 id="07-spark-sql-and-catalyst-internals-from-logical-plans-to-execution">Spark SQL and Catalyst Internals: From Logical Plans to Execution</h1><blockquote>
+<p><strong>Related guides:</strong> <a href="02-RDDs-DataFrames-Datasets.html">Data APIs</a>, <a href="04-Joins.html">joins</a>, <a href="06-Performance-Tuning.html">performance tuning</a>, <a href="03-Partitioning-Shuffling.html">partitioning</a>.</p>
+</blockquote>
+<h2 id="1-the-big-picture-why-catalyst-exists">1. The Big Picture: Why Catalyst Exists</h2>
+<p>Catalyst does not make every query fast automatically. Its plan shows the operations Spark intends to run, and the physical operators reveal where data may be scanned, shuffled, sorted, or joined. Read the plan from the data sources toward the final result. Compare the planned operators with the Spark UI after execution, because adaptive execution can change parts of the plan at runtime.</p>
+<p>The reason this matters beyond trivia: understanding Catalyst's phases is what lets you read <code>.explain()</code> output, predict which transformations will be cheap versus expensive, understand why two logically-identical queries can have wildly different performance, and reason about where a custom optimization or a UDF sits relative to everything Spark already does automatically.</p>
+<hr/>
+<h2 id="2-the-main-query-compilation-and-execution-steps">2. The Main Query-Compilation and Execution Steps</h2>
+<p>A useful teaching model separates analysis, logical optimization, physical planning, and execution/code generation. These are <strong>not four mandatory, strictly linear runtime phases</strong>: rules iterate in batches, planning may consider multiple alternatives, code generation applies only to supported operators, and Adaptive Query Execution can revise eligible parts of the plan during execution.</p>
+<pre><code>SQL string / DataFrame API calls
+        │
+        ▼
+┌─────────────────────┐
+│  1. ANALYSIS        │  Unresolved Logical Plan → Resolved Logical Plan
+└─────────────────────┘
+        │
+        ▼
+┌─────────────────────┐
+│  2. LOGICAL         │  Resolved Logical Plan → Optimized Logical Plan
+│     OPTIMIZATION    │
+└─────────────────────┘
+        │
+        ▼
+┌─────────────────────┐
+│  3. PHYSICAL        │  Optimized Logical Plan → one or more Physical Plans
+│     PLANNING        │  → best Physical Plan chosen (cost model)
+└─────────────────────┘
+        │
+        ▼
+┌──────────────────────────────────────────────┐
+│  EXECUTION                                    │
+│  Physical operators run as Spark tasks.       │
+│  Supported subtrees may use whole-stage       │
+│  code generation; other operators use        │
+│  their applicable execution path.             │
+└──────────────────────────────────────────────┘
+        │
+        ▼
+     RDD / task execution
+</code></pre>
+<p>Each phase is built on the same underlying mechanism: a <strong>tree of nodes</strong> (the plan) and a set of <strong>rules</strong> that pattern-match on parts of that tree and rewrite them. Catalyst applies rules repeatedly, in batches, until the tree stops changing (a fixed point) or a batch's iteration limit is reached.</p>
+<hr/>
+<h2 id="3-phase-1-analysis">3. Phase 1 — Analysis</h2>
+<p><strong>Input:</strong> an <em>Unresolved Logical Plan</em> — a tree where column references, table names, and function calls are just strings/identifiers with no connection yet to real schema or catalog metadata (<code>UnresolvedRelation</code>, <code>UnresolvedAttribute</code>, <code>UnresolvedFunction</code> nodes).</p>
+<p><strong>What happens:</strong></p>
+<ul>
+<li>The <strong>Analyzer</strong> runs a sequence of rule batches that resolve these unknowns against the <strong>Catalog</strong> — Spark's registry of tables, views, databases, functions, and temp views (backed by Hive Metastore, an in-memory catalog, or another external catalog implementation).</li>
+<li><code>UnresolvedRelation("sales")</code> becomes a reference to the actual table's schema.</li>
+<li><code>UnresolvedAttribute("revenue")</code> is matched against the schema of whichever relation(s) are in scope, and resolved to a specific, typed <code>AttributeReference</code>.</li>
+<li>Function calls are resolved against the <strong>FunctionRegistry</strong> (built-ins plus any registered UDFs), and type coercion rules are applied where needed (e.g., implicitly casting an <code>Int</code> to a <code>Double</code> in a comparison against a <code>Double</code> column).</li>
+<li><strong>Self-join and ambiguity handling</strong> happens here too — this is the phase where an <code>AMBIGUOUS_REFERENCE</code> error is thrown if a column name can't be resolved unambiguously.</li>
+</ul>
+<p><strong>Output:</strong> a fully <strong>Resolved Logical Plan</strong> — every node knows its exact output schema (column names and types), every function call is bound to a real implementation, and the plan is guaranteed to be semantically well-formed (though not yet efficient).</p>
+<p>If analysis fails (a table doesn't exist, a column name is misspelled, types can't be coerced), this is where <code>AnalysisException</code> is thrown — before any data is touched, which is why a typo in a column name fails instantly rather than partway through a long-running job.</p>
+<hr/>
+<h2 id="4-phase-2-logical-optimization">4. Phase 2 — Logical Optimization</h2>
+<p><strong>Input:</strong> the Resolved Logical Plan from Analysis.
+<strong>Output:</strong> an Optimized Logical Plan — semantically identical, but rewritten to be cheaper to execute.</p>
+<p>This phase applies a large, fixed battery of <strong>rule-based</strong> transformations (plus, optionally, cost-based ones). None of these rules know anything about physical execution (partitions, shuffles, memory) — they operate purely on the logical plan tree. The most important rule categories:</p>
+<p><strong>Predicate Pushdown</strong></p>
+<ul>
+<li>Moves <code>WHERE</code>/<code>filter</code> conditions as close as possible to the data source — ideally into the scan itself, so rows are discarded before being read into memory at all (and, for formats like Parquet, before being read off disk at all, via the format's own predicate pushdown support).</li>
+<li>Modern Spark extends this idea to <strong>aggregate pushdown</strong> as well (<code>spark.sql.parquet.aggregatePushdown</code> for Parquet and <code>spark.sql.orc.aggregatePushdown</code> for ORC, the two formats use separate settings): simple aggregates like <code>MIN</code>, <code>MAX</code>, and <code>COUNT</code> can, in favorable cases, be answered directly from a file format's own footer statistics without reading the actual row data at all.</li>
+</ul>
+<p><strong>Column Pruning</strong></p>
+<ul>
+<li>Removes columns from a scan/plan that are never referenced downstream — for a columnar format like Parquet, this means those columns are never even read off disk, not just dropped after reading.</li>
+</ul>
+<p><strong>Constant Folding</strong></p>
+<ul>
+<li>Evaluates expressions that are fully constant at plan time (e.g., <code>1 + 2</code> inside a filter) once, during planning, rather than once per row at execution time.</li>
+</ul>
+<p><strong>Boolean Expression Simplification</strong></p>
+<ul>
+<li>Simplifies expressions like <code>a OR true</code> → <code>true</code>, <code>a AND false</code> → <code>false</code>, redundant <code>NOT NOT a</code> → <code>a</code>, and similar algebraic simplifications.</li>
+</ul>
+<p><strong>Null Propagation</strong></p>
+<ul>
+<li>Short-circuits expressions where the result is statically known to be <code>null</code> regardless of other inputs (e.g., certain operations on a literal <code>null</code>).</li>
+</ul>
+<p><strong>Combining Filters/Projections</strong></p>
+<ul>
+<li>Merges consecutive <code>Filter</code> nodes into a single combined condition, and consecutive <code>Project</code> (column-selection) nodes into one — avoiding redundant intermediate steps in the plan tree itself.</li>
+</ul>
+<p><strong>Subquery and Join Rewrites</strong></p>
+<ul>
+<li>Rewrites correlated subqueries (<code>EXISTS</code>, <code>IN</code>, scalar subqueries) into joins (typically semi/anti joins) where possible, since joins are generally more efficient to execute than naive correlated subquery evaluation.</li>
+</ul>
+<p><strong>Cost-Based Join Reordering</strong> (requires <code>spark.sql.cbo.enabled=true</code>, <code>spark.sql.cbo.joinReorder.enabled=true</code>, a supported multi-join shape, and useful table/column statistics such as those collected with <code>ANALYZE TABLE</code>)</p>
+<ul>
+<li>For multi-way joins, reorders the join sequence to minimize estimated intermediate result sizes, rather than executing strictly in the order written.</li>
+</ul>
+<p>The key property of this entire phase: every rule is required to preserve the plan's <strong>semantics</strong> exactly — the optimizer is free to change <em>how</em> the result is computed, never <em>what</em> the result is.</p>
+<hr/>
+<h2 id="5-phase-3-physical-planning">5. Phase 3 — Physical Planning</h2>
+<p><strong>Input:</strong> the Optimized Logical Plan.
+<strong>Output:</strong> a selected physical plan (or candidate plan during planning); compatible parts may later be code-generated, and AQE may revise eligible portions at runtime.</p>
+<p>This is where the plan stops being an abstract description of "what to compute" and becomes a concrete description of "how to compute it on a cluster":</p>
+<ul>
+<li><strong>Strategies</strong> (implementations of <code>SparkStrategy</code>) each pattern-match on logical plan nodes and propose one or more candidate physical implementations. For example, a logical <code>Join</code> node might be matched by a strategy that proposes a <code>BroadcastHashJoinExec</code>, another that proposes <code>SortMergeJoinExec</code>, and another that proposes <code>ShuffledHashJoinExec</code> — each a legitimate way to physically execute the same logical join.</li>
+<li>Size estimates (from statistics, or from the optimizer's own propagated size estimates through the logical plan) determine which of these candidates is actually chosen — this is the layer where <code>spark.sql.autoBroadcastJoinThreshold</code> and similar configs take effect.</li>
+<li>A logical <code>Aggregate</code> node similarly maps to a physical aggregation strategy (hash-based or sort-based depending on data characteristics and configuration).</li>
+<li>The output is a tree of <code>SparkPlan</code> nodes (<code>*Exec</code> classes) — this is exactly what <code>.explain()</code> displays, and it's the first point in the pipeline where concepts like partitioning, shuffling (<code>Exchange</code> nodes), and specific join/aggregate implementations appear.</li>
+</ul>
+<p><strong>Reading <code>.explain()</code> is reading this phase directly</strong> — <code>.explain()</code> (simple) shows the physical plan tree; <code>.explain("extended")</code> or <code>.explain("formatted")</code> shows multiple phases (parsed, analyzed, optimized logical plan, and physical plan) side by side, which is the most direct way to see Catalyst's work at each stage for a specific query.</p>
+<hr/>
+<h2 id="6-execution-tungsten-whole-stage-code-generation-and-runtime">6. Execution: Tungsten, Whole-Stage Code Generation, and Runtime</h2>
+<p>This is the phase most people have heard of by name ("Tungsten") without necessarily knowing what it actually does.</p>
+<p><strong>The problem it solves:</strong> a naive "Volcano-style" execution model (each operator pulls one row at a time from the operator below it, via virtual function calls) has significant per-row overhead — virtual dispatch, boxed objects, unnecessary intermediate allocations — that adds up enormously at scale.</p>
+<p><strong>Whole-Stage Code Generation</strong> addresses this by <strong>collapsing an entire chain of operators into a single generated Java function</strong>, compiled at runtime via Janino (a lightweight, fast in-memory Java compiler), eliminating virtual call overhead between operators and allowing the JIT compiler to optimize the resulting code as one unit rather than many small disjoint method calls.</p>
+<ul>
+<li>Visible in <code>.explain()</code> output as <code>WholeStageCodegen</code> wrapping a subtree of operators, with a <code>(1)</code>, <code>(2)</code>-style numbering showing which generated-code "stage" each operator belongs to.</li>
+<li>Not every operator supports codegen (some, like certain complex UDFs or specific join/aggregate variants, break the chain) — where it breaks, you'll see a non-codegen operator sitting outside any <code>WholeStageCodegen</code> wrapper in the plan.</li>
+</ul>
+<p><strong>Tungsten's binary row format (<code>UnsafeRow</code>)</strong> is the other half of this phase:</p>
+<ul>
+<li>Instead of representing rows as JVM objects (with per-field boxing, object headers, and pointer indirection), Tungsten represents rows as a <strong>raw, fixed/variable-layout byte format</strong>, manipulated directly via offsets (<code>sun.misc.Unsafe</code>), cutting both memory footprint and CPU cost for row access and comparison.</li>
+<li>This binary format is also what makes <strong>off-heap memory</strong> (covered in memory-management material) directly usable for execution buffers — Tungsten's row format doesn't need to be JVM-object-shaped to begin with, so it can live equally well on- or off-heap.</li>
+<li>Memory management at this layer uses <code>TaskMemoryManager</code>/<code>MemoryConsumer</code> abstractions to track and, when needed, spill these binary structures to disk under pressure (this is the same spill mechanism visible as "Spill (Memory)" / "Spill (Disk)" in the Spark UI for sort/aggregation-heavy stages).</li>
+</ul>
+<p><strong>Vectorized (columnar batch) execution</strong> is a related but distinct optimization, primarily for reading columnar file formats like Parquet and ORC: instead of materializing one row at a time, data is read and processed in <strong>batches of columns</strong> (<code>ColumnarBatch</code>), which is both more cache-friendly and lets Spark avoid per-row overhead for the scan portion of a plan specifically. This is controlled by <code>spark.sql.parquet.enableVectorizedReader</code> (on by default) and is a separate mechanism from whole-stage codegen, though the two compose together in practice.</p>
+<h3 id="61-the-code-generation-size-limit-and-fallback">6.1 The Code Generation Size Limit and Fallback</h3>
+<p>This is a concrete, practically-encountered failure mode that's worth knowing explicitly rather than just as a footnote to "codegen exists."</p>
+<ul>
+<li>Generated Java methods are subject to the <strong>JVM's hard 64KB bytecode-per-method limit</strong>. A sufficiently wide schema, a very long chain of operators fused into one <code>WholeStageCodegen</code> unit, or a deeply nested/complex expression can cause the generated code for a single method to exceed this limit.</li>
+<li>Spark's code generator actively tries to avoid this by <strong>splitting generated code into multiple smaller methods</strong> rather than one giant one, but very large or wide plans can still exceed it.</li>
+<li>When this happens, Spark either falls back to a non-generated, <strong>interpreted execution path</strong> for the affected operator (via <code>CodegenFallback</code>), or — if the generated code is large but still under the JVM's absolute limit — logs a performance warning. The telltale message is something like <code>"Code generated ... grows beyond 64 KB"</code>, and the practical symptom is a stage that runs noticeably slower than expected with no shuffle or memory cause, because it silently dropped out of the fast generated-code path.</li>
+<li>Relevant configs: <code>spark.sql.codegen.wholeStage</code> (toggles whole-stage codegen entirely, default <code>true</code>); <code>spark.sql.codegen.hugeMethodLimit</code> (the byte threshold, close to the JVM's actual limit, above which Spark gives up on codegen for that method and falls back); <code>spark.sql.codegen.fallback</code> (whether silent fallback to interpreted evaluation is allowed at all, default <code>true</code>).</li>
+<li>Practically, this tends to surface on <strong>extremely wide tables</strong> (hundreds of columns) or <strong>plans with very large, non-trivial <code>SELECT</code> expression lists</strong> — splitting an overly wide transformation into a few narrower stages, or reducing the number of columns carried through a wide intermediate step, is the usual fix.</li>
+</ul>
+<hr/>
+<h2 id="7-adaptive-query-execution-aqe-runtime-re-optimization">7. Adaptive Query Execution (AQE): Runtime Re-Optimization</h2>
+<p>Everything above (Analysis through Physical Planning) happens <strong>before execution starts</strong>, using only statically available information. AQE, introduced as a first-class feature in Spark 3.0+ (on by default since 3.2 via <code>spark.sql.adaptive.enabled</code>), adds a <strong>runtime re-planning loop</strong> on top of this pipeline:</p>
+<ul>
+<li>Spark executes a query in units bounded by <strong>shuffle boundaries</strong> ("query stages"). After a given stage completes, Spark has <em>actual</em> statistics about the data it just shuffled — exact partition sizes, exact row counts — rather than the estimates the static optimizer had to work with.</li>
+<li>Using these real statistics, AQE can <strong>re-invoke parts of physical planning</strong> for the remaining, not-yet-executed portion of the query:
+<ul>
+<li>Converting a planned sort-merge join into a broadcast join, if the actual size now qualifies.</li>
+<li>Coalescing many small post-shuffle partitions into fewer, more efficiently-sized ones.</li>
+<li>Splitting a detected skewed partition into several sub-partitions for a sort-merge join.</li>
+</ul>
+</li>
+<li>Architecturally, this means the physical plan is no longer a single static artifact decided once — it's a sequence of plan fragments, each potentially re-optimized based on what actually happened in the fragment before it. This is visible in <code>.explain()</code> output as <code>AdaptiveSparkPlan</code>, and the <em>actual</em> plan that ran (versus the initial plan) can differ, which is why re-checking the plan after execution (via the Spark UI's SQL tab, which shows the final executed plan) is more reliable than trusting the pre-execution <code>.explain()</code> output alone for an AQE-enabled query.</li>
+</ul>
+<hr/>
+<h2 id="8-the-catalog">8. The Catalog</h2>
+<p>The Catalog is the metadata registry Catalyst's Analysis phase depends on entirely — without it, nothing can be resolved.</p>
+<ul>
+<li>Tracks databases, tables (and their schemas, partitioning, storage format, and — if computed — statistics), views, temporary views, and functions (built-in and user-registered).</li>
+<li>Spark ships with an in-memory catalog by default, but commonly connects to an external catalog (Hive Metastore being the most common) so that table definitions persist across sessions/applications and are shared with other engines (Hive, Presto/Trino, etc.) reading the same data.</li>
+<li><code>ANALYZE TABLE ... COMPUTE STATISTICS</code> populates size and row-count statistics (and, optionally, per-column statistics/histograms) into the Catalog — this is the data the cost-based optimizer and physical planner's size estimates draw on; without it, Spark falls back to much rougher heuristic-based size estimation, which is a direct, practical reason accurate statistics matter for plan quality.</li>
+</ul>
+<hr/>
+<h2 id="9-dataframe-dataset-and-sql-one-engine-underneath">9. DataFrame, Dataset, and SQL: One Engine Underneath</h2>
+<p>A common point of confusion worth resolving precisely: DataFrame, Dataset, and raw SQL strings are <strong>not three different execution engines</strong> — they're three different <strong>front-end APIs that all produce the same kind of logical plan</strong>, which then goes through the identical Catalyst pipeline above.</p>
+<ul>
+<li>A SQL string is parsed (via ANTLR-based parsing) directly into an Unresolved Logical Plan.</li>
+<li>DataFrame API calls (<code>.select()</code>, <code>.filter()</code>, etc.) build the same kind of Unresolved/Resolved Logical Plan tree incrementally, one operator at a time, as each method is called — a DataFrame is, structurally, just a wrapper around a <code>LogicalPlan</code> plus a <code>SparkSession</code>.</li>
+<li>A Dataset adds a layer of <strong>compile-time type safety</strong> on top of the same underlying plan, using <strong>Encoders</strong> to convert between JVM objects (case classes, for example) and Catalyst's internal <code>InternalRow</code>/<code>UnsafeRow</code> representation. Encoders are what let Spark generate efficient code for serializing/deserializing typed objects without falling back to generic Java serialization.</li>
+<li>Equivalent SQL and DataFrame expressions often optimize to the same or very similar physical plans, so neither API has an inherent performance advantage. They are not guaranteed to be identical: expression construction, aliases, hints, configuration, metadata, and optimizer rules can affect the plan. Compare <code>explain()</code> output and benchmark representative workloads rather than assuming either API is faster.</li>
+<li><strong>This compile-time typing is a JVM-language concept only.</strong> In Scala, a <code>DataFrame</code> is literally a type alias for <code>Dataset[Row]</code> — <code>Row</code> being Catalyst's untyped, generic row representation. Java has the same distinction. <strong>Python and R have no Dataset API at all</strong>, since neither language has the static types Encoders rely on — PySpark's <code>DataFrame</code> is a Python-side wrapper that drives the same underlying JVM logical plan via Py4J, but every row is dynamically typed <code>Row</code>-like data; there's no typed equivalent to Scala's <code>Dataset[CaseClass]</code> available from PySpark.</li>
+</ul>
+<hr/>
+<h2 id="10-where-user-code-breaks-the-model-udfs">10. Where User Code Breaks the Model: UDFs</h2>
+<p>Catalyst's entire optimization machinery — predicate pushdown, constant folding, cost estimation, codegen — works because it can <strong>see into and reason about</strong> the expressions in a query. A user-defined function is, from Catalyst's perspective, an <strong>opaque black box</strong>:</p>
+<ul>
+<li>Catalyst cannot push a filter through a UDF, cannot estimate its selectivity, cannot fold it as a constant even if its inputs are constant, and cannot generate specialized code for its internals — it can only generate code that calls out to the UDF as a black-box function.</li>
+<li>This is the structural reason "prefer built-in functions over UDFs" is such a durable piece of guidance — it's not a vague best practice, it's a direct consequence of which parts of the plan Catalyst can and cannot optimize through.</li>
+<li><strong>Pandas UDFs (vectorized UDFs)</strong> don't change this opacity, but they do change the <em>execution</em> cost around the boundary — operating on batches via Arrow rather than row-by-row — which is a separate, execution-layer improvement from anything Catalyst-the-optimizer does.</li>
+<li>Spark does have a narrow mechanism for recovering some optimization around UDFs: if a UDF is deterministic and its result is reused, common-subexpression elimination can still avoid recomputing an identical UDF call multiple times within the same plan — but this is a much smaller win than what Catalyst achieves for native expressions.</li>
+</ul>
+<hr/>
+<h2 id="11-extending-catalyst">11. Extending Catalyst</h2>
+<p>Catalyst is explicitly designed to be extensible, which is part of why it was built as a general rule-based tree-transformation framework rather than a hardcoded set of passes:</p>
+<ul>
+<li><code>SparkSessionExtensions</code> is the public API for injecting custom logic into the pipeline — custom logical/physical optimizer rules, custom parser logic, or custom planning strategies can all be registered through it at <code>SparkSession</code> construction time.</li>
+<li>This is how various external libraries and platform-specific optimizations hook into Spark without forking it — e.g., adding a custom rule that recognizes a specific pattern and rewrites it into a more efficient equivalent, or adding a rule that enforces an organization-specific policy (such as rejecting plans that would trigger a full table scan without a partition filter) before execution is allowed to proceed.</li>
+<li>Because custom rules operate on the same tree structures as Catalyst's own rules, understanding the standard rule-based tree-transformation pattern (match a node shape, produce a rewritten node, return the modified tree) used throughout §4–§5 is directly transferable to writing one.</li>
+</ul>
+<hr/>
+<h2 id="12-a-worked-example-tracing-one-query-through-the-main-steps">12. A Worked Example: Tracing One Query Through the Main Steps</h2>
+<pre data-language="sql"><code class="language-sql">SELECT customer_id, SUM(amount)
+FROM orders
+WHERE amount &gt; 0
+GROUP BY customer_id
+</code></pre>
+<ol>
+<li><strong>Analysis:</strong> <code>orders</code> is resolved against the Catalog to its real schema; <code>customer_id</code> and <code>amount</code> are resolved to typed <code>AttributeReference</code>s; <code>SUM</code> is resolved against the FunctionRegistry as the built-in aggregate function.</li>
+<li><strong>Logical Optimization:</strong> if <code>amount &gt; 0</code> can be pushed into the scan (e.g., a Parquet source supporting predicate pushdown), it's moved there so rows are filtered as early as possible; unused columns beyond <code>customer_id</code> and <code>amount</code> are pruned from the scan.</li>
+<li><strong>Physical Planning:</strong> the logical <code>Aggregate</code> is mapped to a physical hash-based aggregation strategy; because this requires grouping by <code>customer_id</code> across potentially many partitions, an <code>Exchange</code> (shuffle) node is inserted to repartition data by <code>customer_id</code> before the final aggregation step; the Catalog's statistics (if present) inform how many shuffle partitions and what aggregation approach is chosen.</li>
+<li><strong>Execution and code generation (where supported):</strong> compatible operators may be fused into <code>WholeStageCodegen</code> stages and compiled into JVM bytecode. Not every operator participates; Python UDFs, some expressions, and fallback operators can break a codegen stage.</li>
+<li><strong>(If AQE is enabled):</strong> after the shuffle stage completes, Spark observes the actual post-shuffle partition sizes and may coalesce them into fewer, better-sized partitions before the final aggregation executes.</li>
+</ol>
+<h3 id="how-to-use-the-worked-plan">How to use this plan when a query is slow</h3><p>Separate the questions by phase. If a column or table cannot be resolved, investigate analysis and the catalog. If a filter is missing from the scan, investigate optimization and source pushdown. If the physical plan chooses an unexpected join or aggregation, inspect statistics and planning. If the initial plan looks reasonable but runtime differs, inspect the final adaptive plan and stage metrics.</p><p class="key-point"><strong>Remember:</strong> a physical plan explains the operators Spark intends to run. The SQL tab and task metrics show what happened at runtime, including AQE changes, skew, spill, and stragglers. Use both; neither replaces the other.</p><hr/>
+<h2 id="13-quick-reference-what-lives-where">13. Quick Reference: What Lives Where</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Phase</th>
+<th>Key Classes/Terms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Resolving table/column names</td>
+<td>Analysis</td>
+<td><code>Analyzer</code>, <code>UnresolvedRelation</code>, <code>AttributeReference</code>, Catalog</td>
+</tr>
+<tr>
+<td>Predicate/column pushdown, constant folding</td>
+<td>Logical Optimization</td>
+<td><code>Optimizer</code>, rule batches operating on <code>LogicalPlan</code></td>
+</tr>
+<tr>
+<td>Choosing broadcast vs sort-merge vs shuffle-hash</td>
+<td>Physical Planning</td>
+<td><code>SparkStrategy</code>, <code>SparkPlan</code>, <code>*Exec</code> classes</td>
+</tr>
+<tr>
+<td>What <code>.explain()</code> shows by default</td>
+<td>Physical Planning output</td>
+<td><code>SparkPlan</code> tree</td>
+</tr>
+<tr>
+<td>Fusing operators into generated code</td>
+<td>Code Generation</td>
+<td><code>WholeStageCodegenExec</code>, Janino</td>
+</tr>
+<tr>
+<td>Compact binary row representation</td>
+<td>Code Generation / execution</td>
+<td><code>UnsafeRow</code>, <code>TaskMemoryManager</code></td>
+</tr>
+<tr>
+<td>Batch-oriented columnar file reading</td>
+<td>Code Generation / execution</td>
+<td><code>ColumnarBatch</code>, vectorized Parquet/ORC reader</td>
+</tr>
+<tr>
+<td>Runtime plan re-optimization</td>
+<td>Post-planning, during execution</td>
+<td><code>AdaptiveSparkPlan</code>, query stages</td>
+</tr>
+<tr>
+<td>Table/column size and row-count metadata</td>
+<td>Supports Logical Optimization &amp; Physical Planning</td>
+<td>Catalog statistics, <code>ANALYZE TABLE</code></td>
+</tr>
+<tr>
+<td>Codegen exceeding the 64KB method limit</td>
+<td>Code Generation</td>
+<td><code>CodegenFallback</code>, <code>spark.sql.codegen.hugeMethodLimit</code></td>
+</tr>
+<tr>
+<td>Compile-time typed rows (Scala/Java only)</td>
+<td>DataFrame/Dataset unification</td>
+<td><code>Encoder</code>, <code>Dataset[T]</code> — not available in PySpark/R</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="14-a-concise-mental-model">14. A Concise Mental Model</h2>
+<ul>
+<li>Catalyst is a <strong>tree-rewriting engine</strong>, not a single-pass compiler — the same rule-based pattern (match, rewrite, repeat to a fixed point) recurs across Analysis, Logical Optimization, and Physical Planning.</li>
+<li><strong>Logical plans describe meaning; physical plans describe execution.</strong> Everything before Physical Planning is free to be reshaped as long as meaning is preserved; everything from Physical Planning onward is about concrete execution cost.</li>
+<li><strong>DataFrame, Dataset, and SQL are front-ends to the same engine</strong> — there's no hidden performance tier among them; differences come from what's expressed, not how it's expressed.</li>
+<li><strong>Tungsten and whole-stage codegen are about eliminating per-row JVM overhead</strong>, not about choosing a different plan — they're an execution-efficiency layer underneath whatever physical plan was already chosen.</li>
+<li><strong>AQE adds a feedback loop</strong> that the original Catalyst design didn't have — real statistics from completed shuffle stages feeding back into physical planning decisions for what's left to run.</li>
+<li><strong>UDFs are the one place this whole machinery goes dark</strong> — which is precisely why minimizing them, or at least making them vectorized, is one of the highest-leverage things a query author controls directly.</li>
+</ul>
+<h2 id="15-statistics-and-cost-based-optimization-practical-checklist">15. Statistics and Cost-Based Optimization: Practical Checklist</h2>
+<p>CBO does not mean Spark magically knows your data distribution. For managed tables, keep row counts, size statistics, and relevant column statistics reasonably current. In current Spark, check the related switches independently: <code>spark.sql.cbo.enabled</code>, <code>spark.sql.cbo.planStats.enabled</code>, and <code>spark.sql.cbo.joinReorder.enabled</code>. Defaults and supported operations can change by release; use <code>SET -v</code> and versioned docs. A plan can still be suboptimal because statistics are stale, unavailable for a source, or unrepresentative of skew.</p>
+<h2 id="16-reading-the-most-important-plan-operators">16. Reading the Most Important Plan Operators</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Plan text</th>
+<th>Typical meaning</th>
+<th>Interview interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FileScan</code> / <code>BatchScan</code></td>
+<td>Reads a data source</td>
+<td>Check pushed filters, required columns, partition filters, and bytes read.</td>
+</tr>
+<tr>
+<td><code>Exchange</code></td>
+<td>Shuffle or broadcast exchange boundary</td>
+<td>Usually a major network/materialization cost; identify why it is needed.</td>
+</tr>
+<tr>
+<td><code>BroadcastExchange</code></td>
+<td>Builds a broadcast relation</td>
+<td>Check build-side size, driver pressure, executor footprint, and timeout.</td>
+</tr>
+<tr>
+<td><code>SortMergeJoin</code></td>
+<td>Shuffle/sort/merge equi-join</td>
+<td>Common large-large strategy; inspect skew and sort spill.</td>
+</tr>
+<tr>
+<td><code>BroadcastHashJoin</code></td>
+<td>Join against broadcast hash relation</td>
+<td>Good for genuinely small build side; verify actual size and join type.</td>
+</tr>
+<tr>
+<td><code>HashAggregate</code> / <code>SortAggregate</code></td>
+<td>Partial/final aggregation operators</td>
+<td>Inspect exchange, aggregation keys, memory/spill, and cardinality.</td>
+</tr>
+<tr>
+<td><code>Window</code></td>
+<td>Analytic window operation</td>
+<td>Check partitioning/order requirements and whether data is skewed.</td>
+</tr>
+<tr>
+<td><code>AdaptiveSparkPlan</code></td>
+<td>AQE-enabled plan wrapper</td>
+<td>Inspect the final executed plan after query completion.</td>
+</tr>
+<tr>
+<td><code>BatchEvalPython</code> / <code>ArrowEvalPython</code></td>
+<td>Python execution boundary</td>
+<td>Expect serialization/worker costs; consider native expressions.</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="06-Performance-Tuning.html"><small>← Previous guide</small><strong>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</strong></a><a class="next" href="08-Structured-Streaming.html"><small>Next guide →</small><strong>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</strong></a></nav>
+</div></main>
+</div>
+<script defer="" src="../assets/app.js"></script>
+</body></html>
