@@ -374,3 +374,143 @@ body { font-size: 16px; line-height: 1.78; letter-spacing: 0; }
   .main-inner { width: 100%; }
   .markdown-body p, .markdown-body li { max-width: none !important; }
 }
+
+
+/* Interview scenario answers: readable, theme-aware full-width cards */
+.markdown-body .scenario-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 18px 0 30px;
+}
+.markdown-body .scenario-card {
+  min-width: 0;
+  width: 100%;
+  padding: clamp(17px, 2.2vw, 25px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: 0 5px 22px rgba(0,0,0,.035);
+}
+.markdown-body .scenario-card-header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 13px;
+}
+.markdown-body .scenario-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface2));
+  color: var(--accent2);
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-body .scenario-level,
+.markdown-body .scenario-tag {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 720;
+}
+.markdown-body .scenario-tag {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
+}
+.markdown-body .scenario-card h4 {
+  margin: 0 0 18px;
+  max-width: none;
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.5;
+}
+.markdown-body .scenario-answer {
+  padding: 16px 18px 5px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface2);
+}
+.markdown-body .scenario-answer-label {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--accent2);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.markdown-body .scenario-answer p {
+  max-width: none;
+  margin: 0 0 13px;
+  line-height: 1.78;
+}
+.markdown-body .scenario-followup {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.markdown-body .scenario-followup summary {
+  display: grid;
+  gap: 5px;
+  padding: 12px 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.markdown-body .scenario-followup summary::-webkit-details-marker { display: none; }
+.markdown-body .scenario-followup summary:before {
+  content: "FOLLOW-UP QUESTION";
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .1em;
+}
+.markdown-body .scenario-followup summary:after {
+  content: "+";
+  position: absolute;
+  right: 17px;
+  color: var(--accent);
+  font-size: 19px;
+  line-height: 1;
+}
+.markdown-body .scenario-followup summary { position: relative; padding-right: 42px; }
+.markdown-body .scenario-followup[open] summary:after { content: "−"; }
+.markdown-body .scenario-followup summary strong { font-size: 13px; line-height: 1.55; }
+.markdown-body .scenario-followup-answer {
+  padding: 13px 15px 2px;
+  border-top: 1px solid var(--line);
+  background: var(--surface2);
+}
+.markdown-body .scenario-followup-answer p {
+  max-width: none;
+  margin: 0 0 12px;
+  line-height: 1.72;
+}
+.markdown-body .scenario-closing {
+  margin: 20px 0 25px;
+  padding: 18px 21px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface2);
+}
+.markdown-body .scenario-closing > strong { display: block; margin-bottom: 9px; color: var(--accent2); }
+.markdown-body .scenario-closing ul { margin-bottom: 0; }
+.markdown-body .scenario-references { padding-left: 22px; }
+.markdown-body .scenario-references li { margin: 7px 0; }
+@media (max-width: 650px) {
+  .markdown-body .scenario-card { padding: 15px; }
+  .markdown-body .scenario-answer { padding: 13px 14px 3px; }
+  .markdown-body .scenario-tag { margin-left: 0; }
+}
+
+.markdown-body .scenario-followup-prompt { color: var(--muted); font-size: 11px; font-weight: 550; }

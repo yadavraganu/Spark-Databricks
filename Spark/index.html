@@ -1,283 +1,461 @@
 <!DOCTYPE html>
 
-<html data-theme="databricks" lang="en"><head>
-<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="#15243a" name="theme-color"/>
-<meta content="Apache Spark Mastery — Data Engineering Guides and Interview Preparation — Apache Spark technical guide" name="description"/>
-<title>Apache Spark Mastery — Data Engineering Guides and Interview Preparation | Apache Spark Guides</title>
-<link href="assets/theme.css" rel="stylesheet"/>
-</head><body>
-<header class="topbar">
-<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
-<a class="brand" href="index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
-<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
-<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
-</header>
-<div class="layout">
-<aside aria-label="Guide navigation" class="sidebar">
-<div class="side-kicker">Learning path</div>
-<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
-<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a aria-current="page" class="active" href="index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="guides/01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="guides/02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="guides/03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="guides/04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="guides/05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="guides/06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="guides/07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="guides/08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="guides/09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="guides/10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="guides/11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="guides/12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="guides/13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="guides/14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="guides/15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
-<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
-</aside>
-<main class="main"><div class="main-inner">
-<div class="page-kicker">GUIDE LIBRARY</div>
-<article class="markdown-body"><h1 id="apache-spark-mastery-data-engineering-guides-and-interview-preparation">Apache Spark Mastery — Data Engineering Guides and Interview Preparation</h1>
-<p>A structured Apache Spark guide set for data engineers preparing for junior, mid-level, and senior interviews and building practical engineering skills. It emphasizes execution, correctness, performance, reliability, and production problem-solving—not exhaustive API or configuration memorization.</p>
-<p>The goal is not to memorize Spark configuration defaults. The goal is to understand how Spark executes work, write correct PySpark/SQL pipelines, diagnose performance and reliability issues, and design systems that remain correct under scale and failure.</p>
-<blockquote>
-<p><strong>Current documentation baseline (reviewed 3 December 2026):</strong> Apache Spark <strong>4.3.0</strong> is the current feature release (30 October 2026). Spark <strong>3.5.10</strong> is the latest 3.5 maintenance release (22 November 2026). The guide uses Spark 4.3.0 as its current reference and calls out only version differences that materially change behavior or deployment decisions. Always verify the exact Spark, Scala, Java, Python, connector, table-format, and vendor-runtime versions used in your environment.</p>
-<p><strong>Scope note:</strong> This repository is an interview-oriented technical reference, not a guarantee that every API, configuration, connector, and vendor distribution behaves identically. Version-gated and platform-specific features are flagged. Official documentation is the final authority for a deployed runtime.</p>
-</blockquote>
-<h2 id="how-to-use-this-repository">How to Use This Repository</h2>
-<p>Use the three-level learning path below. The guide numbers still form a useful end-to-end sequence, but you do not need to read every advanced reference section before writing and operating a Spark job. Each chapter distinguishes core concepts from deeper reference material where that distinction matters.</p>
-<h3 id="learning-path-and-guide-index">Learning Path and Guide Index</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th style="text-align:right">Order</th>
-<th>Guide</th>
-<th>What it teaches</th>
-<th>Recommended level</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:right">01</td>
-<td><a href="guides/01-Core-Architecture.html">Core Architecture</a></td>
-<td>Driver, executors, cluster manager, SparkContext/SparkSession, DAG, jobs/stages/tasks, scheduling, deployment, PySpark and Spark Connect</td>
-<td>Beginner → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">02</td>
-<td><a href="guides/02-RDDs-DataFrames-Datasets.html">RDDs, DataFrames, Datasets</a></td>
-<td>PySpark fundamentals, schemas, transformations/actions, common APIs, windows, SQL, UDFs, I/O, RDD pair operations</td>
-<td>Beginner → Intermediate</td>
-</tr>
-<tr>
-<td style="text-align:right">03</td>
-<td><a href="guides/03-Partitioning-Shuffling.html">Partitioning and Shuffling</a></td>
-<td>Input partitions, shuffle internals, repartition/coalesce, AQE, skew, bucketing, output layout</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">04</td>
-<td><a href="guides/04-Joins.html">Joins</a></td>
-<td>Logical join semantics, physical strategies, broadcast, sort-merge, shuffle-hash, nested-loop, skew and correctness</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">05</td>
-<td><a href="guides/05-Memory-Management.html">Memory Management</a></td>
-<td>Unified memory, heap/off-heap, overhead, Python workers, storage levels, spill, broadcast and streaming state</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">06</td>
-<td><a href="guides/06-Performance-Tuning.html">Performance Tuning</a></td>
-<td>Measurement-first optimization, file formats, data layout, plan-based tuning and anti-patterns</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">07</td>
-<td><a href="guides/07-Spark-SQL-Catalyst-Internals.html">Spark SQL and Catalyst Internals</a></td>
-<td>Analysis, logical optimization, physical planning, code generation, statistics, AQE, plan reading</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">08</td>
-<td><a href="guides/08-Structured-Streaming.html">Structured Streaming</a></td>
-<td>Micro-batch, sources/sinks, event time, windows, watermarks, state stores, RTM, checkpoints and guarantees</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">09</td>
-<td><a href="guides/09-Fault-Tolerance.html">Fault Tolerance</a></td>
-<td>Retries, executor/driver loss, shuffle recovery, checkpointing, commit protocols, idempotency and resilience</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">10</td>
-<td><a href="guides/10-Cluster-Resource-Tuning.html">Cluster and Resource Tuning</a></td>
-<td>Executor/driver sizing, memory math, dynamic allocation, YARN/Kubernetes/Standalone, cost and capacity</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">11</td>
-<td><a href="guides/11-Debugging-Monitoring.html">Debugging and Monitoring</a></td>
-<td>Spark UI, event logs, REST API, metrics, logs, JVM/Python diagnosis, slow/wrong jobs and runbooks</td>
-<td>Intermediate → Advanced</td>
-</tr>
-<tr>
-<td style="text-align:right">12</td>
-<td><a href="guides/12-Architecture-Design-Tradeoffs.html">Architecture Design Trade-offs</a></td>
-<td>Engine selection, batch/stream design, lakehouse, CDC/SCD, data contracts, security, cost, operations</td>
-<td>Senior</td>
-</tr>
-<tr>
-<td style="text-align:right">13</td>
-<td><a href="guides/13-Scenario-Based-System-Design.html">Scenario-Based System Design</a></td>
-<td>End-to-end case studies: ETL, streaming, skew, JDBC, CDC, backfill, exactly-once and multi-tenancy</td>
-<td>Mid → Senior</td>
-</tr>
-<tr>
-<td style="text-align:right">14</td>
-<td><a href="guides/14-Interview-Question-Bank.html">Interview Question Bank</a></td>
-<td>110 interview questions and answer rubrics, from junior foundations to senior system design</td>
-<td>All levels</td>
-</tr>
-<tr>
-<td style="text-align:right">15</td>
-<td><a href="guides/15-Hands-On-Labs-and-Capstone.html">Hands-on Labs and Capstone</a></td>
-<td>Five executable engineering labs, extension exercises, and a retail data platform capstone</td>
-<td>All levels</td>
-</tr>
-</tbody>
-</table></div>
-<h2 id="learning-path-what-to-master-first">Learning Path: What to Master First</h2>
-<h3 id="level-1-core-spark">Level 1 — Core Spark</h3>
-<p>Prioritize Guides 01–04 and 07. Be able to explain how an action becomes jobs, stages, and tasks; write maintainable DataFrame transformations; reason about schemas and NULLs; identify shuffles; and choose or verify join strategies. Complete the batch ETL and join labs before memorizing configuration tables.</p>
-<h3 id="level-2-production-engineering">Level 2 — Production Engineering</h3>
-<p>Prioritize Guides 05–11. Learn to diagnose memory pressure, skew, spill, slow scans, and wrong results using the Spark UI and physical plans. Build reliable batch and streaming jobs, test restart behavior, and explain how source replay and sink idempotency work together.</p>
-<h3 id="level-3-architecture-and-interview-practice">Level 3 — Architecture and Interview Practice</h3>
-<p>Prioritize Guides 12–15. Practice defending design trade-offs, handling backfills and CDC, explaining failure windows, and presenting measured performance improvements. Use the interview bank to test understanding, not as a memorization checklist.</p>
-<h3 id="what-to-memorize-and-what-to-look-up">What to memorize — and what to look up</h3>
-<p>Know the execution model, API semantics, shuffle and join trade-offs, watermark/state/checkpoint behavior, failure boundaries, and how to read evidence. Do <strong>not</strong> memorize every Spark configuration, optimizer class, API overload, or cluster-manager flag. Know where to find the version-matched documentation and how to validate a setting in the target runtime.</p>
-<h2 id="suggested-study-plans">Suggested Study Plans</h2>
-<h3 id="four-week-focused-plan">Four-week focused plan</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Week</th>
-<th>Focus</th>
-<th>Deliverable</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td>Guides 01–02 + Lab 01</td>
-<td>Explain execution and build/test a typed PySpark ETL job</td>
-</tr>
-<tr>
-<td>2</td>
-<td>Guides 03–07 + Lab 02</td>
-<td>Read plans; demonstrate a shuffle, join, skew, and measured tuning change</td>
-</tr>
-<tr>
-<td>3</td>
-<td>Guides 08–11 + Labs 03–05</td>
-<td>Test replay/restart, debug a workload, and explain resource/reliability trade-offs</td>
-</tr>
-<tr>
-<td>4</td>
-<td>Guides 12–15</td>
-<td>Complete architecture scenarios, question bank, and capstone review</td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="eight-week-junior-to-senior-plan">Eight-week junior-to-senior plan</h3>
-<p>Spend the first two weeks on the foundations and DataFrame APIs, the next two on shuffle/joins/Catalyst/performance, the next two on memory/fault tolerance/streaming/resource tuning, and the final two on production design, scenario practice, capstone, and mock interviews. Revisit each guide after building the corresponding lab.</p>
-<h3 id="interview-preparation-by-level">Interview preparation by level</h3>
-<ul>
-<li><strong>Junior:</strong> prioritize 01–02, then the foundational sections of 03–07. Be able to write transformations, explain lazy evaluation, and reason about schemas, NULLs, partitions, and joins.</li>
-<li><strong>Mid-level:</strong> master 03–11 and the practical labs. Be able to diagnose skew, OOM, spill, wrong join cardinality, small files, and checkpoint/restart behavior.</li>
-<li><strong>Senior:</strong> master all files, especially 08–15. Be able to defend architecture choices, exactly-once claims, CDC/backfill designs, security/observability, cost, and operational trade-offs.</li>
-</ul>
-<h2 id="recommended-prerequisite-knowledge">Recommended Prerequisite Knowledge</h2>
-<p>You will learn Spark faster if you are comfortable with:</p>
-<ul>
-<li>Python fundamentals (functions, iterators, exceptions, modules, virtual environments) and basic SQL.</li>
-<li>Relational modeling, joins, aggregations, window functions, and NULL semantics.</li>
-<li>Distributed-systems fundamentals: partial failure, retries, replication, partitioning, network and disk I/O.</li>
-<li>Data engineering foundations: batch ingestion, CDC, schemas, file formats, data quality, orchestration, and data-lake/lakehouse concepts.</li>
-<li>Basic JVM concepts are useful for memory, garbage collection, serialization, and executor diagnostics, even when writing PySpark.</li>
-</ul>
-<h2 id="version-and-compatibility-policy">Version and Compatibility Policy</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Area</th>
-<th>Baseline / note</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Current feature-release reference</td>
-<td>Spark 4.3.0 (30 October 2026, per official Spark news/release notes)</td>
-</tr>
-<tr>
-<td>Common 3.x baseline</td>
-<td>Spark 3.5.x; 3.5.10 is the latest 3.5 maintenance release (22 November 2026)</td>
-</tr>
-<tr>
-<td>Scala binary version</td>
-<td>Spark 4.x uses Scala 2.13 artifacts; Spark 3.x deployments can use the Scala binary version for which their distribution/connectors were built. Do not mix Scala 2.12/2.13 artifacts.</td>
-</tr>
-<tr>
-<td>Python</td>
-<td>Spark 4.3.0 PySpark supports Python 3.11 and above; Spark 3.5.x and vendor runtimes have their own supported matrices. Match the client and runtime.</td>
-</tr>
-<tr>
-<td>Java</td>
-<td>Spark 4.3.0 supports Java 17, 21, and 25. Verify the selected 3.5.x distribution and vendor runtime separately.</td>
-</tr>
-<tr>
-<td>Connectors and lakehouse formats</td>
-<td>Validate connector and table-format compatibility with the exact Spark, Scala, Java, and catalog versions.</td>
-</tr>
-<tr>
-<td>Managed platforms</td>
-<td>Vendor distributions may add, backport, deprecate, or change defaults/features. Check platform runtime documentation.</td>
-</tr>
-</tbody>
-</table></div>
-<p>Version-sensitive topics are included only when they affect code, correctness, operations, or a design decision—for example ANSI behavior, streaming AQE/Real-time Mode, stateful streaming support, Python/Java compatibility, and executor memory accounting. Configuration defaults are examples, not portable guarantees.</p>
-<h2 id="how-to-learn-from-each-guide">How to Learn from Each Guide</h2>
-<p>For each topic:</p>
-<ol>
-<li>Read the conceptual explanation and draw the flow yourself.</li>
-<li>Run the code example in a real compatible Spark environment; this archive is documentation, not a preconfigured runtime.</li>
-<li>Inspect <code>explain("formatted")</code>, Spark UI, task metrics, executor logs, and event logs.</li>
-<li>Change one input (volume, partition count, key distribution, memory, or trigger) and observe the effect.</li>
-<li>Explain the same topic aloud as if an interviewer asked “why” and “what happens when it fails?”</li>
-<li>Complete the related labs and write down measured results from your environment.</li>
-</ol>
-<h2 id="official-references">Official References</h2>
-<p>Use versioned official documentation for exact API semantics and configuration defaults. These links are intentionally included so you can verify the target runtime rather than relying on copied default values.</p>
-<ul>
-<li><a href="https://spark.apache.org/news/" rel="noopener noreferrer" target="_blank">Apache Spark official news and releases</a></li>
-<li><a href="https://spark.apache.org/releases/spark-release-4-3-0.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 release notes</a></li>
-<li><a href="https://spark.apache.org/releases/spark-release-3-5-10.html" rel="noopener noreferrer" target="_blank">Spark 3.5.10 maintenance release notes</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/" rel="noopener noreferrer" target="_blank">Spark 4.3.0 documentation home</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/rdd-programming-guide.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 RDD Programming Guide</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/sql-programming-guide.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 SQL and DataFrames Guide</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/sql-performance-tuning.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 SQL Performance Tuning</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/configuration.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 Configuration</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/streaming/index.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 Structured Streaming Guide</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/streaming/real-time-mode.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 Structured Streaming Real-time Mode</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/sql-data-sources-jdbc.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 JDBC Data Source</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/cluster-overview.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 Cluster Overview</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/declarative-pipelines-programming-guide.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 Declarative Pipelines Programming Guide</a></li>
-<li><a href="https://spark.apache.org/docs/4.3.0/api/python/getting_started/install.html" rel="noopener noreferrer" target="_blank">PySpark 4.3.0 Installation and compatibility</a></li>
-</ul>
-<p>For table formats and connectors, use the official documentation of Apache Iceberg, Delta Lake, Apache Hudi, Kafka, and the relevant database/cloud provider. Their compatibility matrices and transactional guarantees are separate from Apache Spark's generic APIs.</p>
-<h2 id="practical-lab-projects">Practical Lab Projects</h2>
-<p>The five executable labs are bundled with this website. They cover batch ETL, join strategy and skew, reliable reruns, Structured Streaming recovery, and Spark UI-based debugging. Each project includes runnable PySpark code, focused tests, expected observations, and extension prompts. Start at the <a href="labs/index.html">Practical Lab Projects portal</a>.</p>
-<h2 id="repository-scope-and-quality-notes">Repository Scope and Quality Notes</h2>
-<p>See the <a href="QUALITY-REVIEW.html">Quality Review and Change Log</a> for the file-by-file refinement summary, technical corrections, validation results, and the boundary between static validation and runtime testing. Open the <a href="labs/index.html">Practical Lab Projects</a> for five runnable project walkthroughs, tests, sample data, and code files.</p>
-<ul>
-<li>These documents focus on Apache Spark and data engineering; they do not attempt to replace separate deep dives for Kafka, Iceberg, Delta Lake, Hudi, cloud networking, Kubernetes, SQL databases, or orchestration systems.</li>
-<li>Code examples are intended as teaching examples. Replace paths, secrets, credentials, catalog names, and runtime-specific options before running them.</li>
-<li>No Spark cluster/runtime is bundled. Examples require a compatible environment and any relevant connector packages.</li>
-<li>Spark configuration defaults are release- and cluster-manager-dependent. The correct senior-level habit is to inspect the effective configuration and versioned documentation.</li>
-<li>Exactly-once behavior is not claimed for arbitrary end-to-end pipelines. Always inspect source replay, checkpoints/state, connector semantics, and sink transactions/idempotency.</li>
-</ul>
-<h2 id="suggested-contribution-standard">Suggested Contribution Standard</h2>
-<p>When adding or editing a topic, include: a clear definition; why it matters; a conceptual execution flow; runnable minimal code where relevant; limitations and common misconceptions; diagnostic evidence; version/platform notes; and interview questions or exercises. Prefer precise conditional statements over “always,” “never,” or “guaranteed” unless the public contract truly makes that promise.</p>
-</article>
-</div></main>
+<html data-theme="databricks" lang="en">
 
-</div>
-<script defer="" src="assets/app.js"></script>
-</body></html>
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#15243a" name="theme-color" />
+    <meta
+        content="Apache Spark Mastery — Data Engineering Guides and Interview Preparation — Apache Spark technical guide"
+        name="description" />
+    <title>Apache Spark Mastery — Data Engineering Guides and Interview Preparation | Apache Spark Guides</title>
+    <link href="assets/theme.css" rel="stylesheet" />
+</head>
+
+<body>
+    <header class="topbar">
+        <button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+        <a class="brand" href="index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark
+                Guides<small>Engineering Field Library</small></span></a>
+        <span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+        <div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme"
+                id="theme-picker">
+                <option value="databricks">Databricks</option>
+                <option value="midnight">Midnight</option>
+                <option value="ocean">Ocean</option>
+                <option value="warm-paper">Warm Paper</option>
+            </select></div>
+    </header>
+    <div class="layout">
+        <aside aria-label="Guide navigation" class="sidebar">
+            <div class="side-kicker">Learning path</div>
+            <div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search" /></div>
+            <details class="guide-nav" open="">
+                <summary>Browse guides<span class="guide-count">15</span></summary>
+                <nav class="nav-list"><a aria-current="page" class="active" href="index.html"><span
+                            class="nav-num">⌂</span><span>Guide Library</span></a><a class=""
+                        href="guides/01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core
+                            Architecture</span></a><a class="" href="guides/02-RDDs-DataFrames-Datasets.html"><span
+                            class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and
+                            PySpark</span></a><a class="" href="guides/03-Partitioning-Shuffling.html"><span
+                            class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class=""
+                        href="guides/04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics,
+                            Physical Plans, and Tuning</span></a><a class=""
+                        href="guides/05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory
+                            Management: JVM, Python, Native Memory, and State</span></a><a class=""
+                        href="guides/06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark
+                            Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class=""
+                        href="guides/07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark
+                            SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class=""
+                        href="guides/08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark
+                            Structured Streaming: Programming, State, Recovery, and Production</span></a><a class=""
+                        href="guides/09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault
+                            Tolerance and Reliable Data Pipelines</span></a><a class=""
+                        href="guides/10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster
+                            &amp; Resource Tuning: The Complete Guide</span></a><a class=""
+                        href="guides/11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging
+                            &amp; Monitoring: The Complete Guide</span></a><a class=""
+                        href="guides/12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark
+                            Architecture Design and Engineering Trade-offs</span></a><a class=""
+                        href="guides/13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache
+                            Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class=""
+                        href="guides/14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark
+                            Interview Question Bank: Junior to Senior</span></a><a class=""
+                        href="guides/15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache
+                            Spark Hands-on Labs and Capstone</span></a></nav>
+            </details>
+            <div class="empty-search">No matching guides</div>
+            <div class="side-foot">15 technical guides<br />Apache Spark · Data Engineering</div>
+        </aside>
+        <main class="main">
+            <div class="main-inner">
+                <div class="page-kicker">GUIDE LIBRARY</div>
+                <article class="markdown-body">
+                    <h1 id="apache-spark-mastery-data-engineering-guides-and-interview-preparation">Apache Spark Mastery
+                        — Data Engineering Guides and Interview Preparation</h1>
+                    <p>A structured Apache Spark guide set for data engineers preparing for junior, mid-level, and
+                        senior interviews and building practical engineering skills. It emphasizes execution,
+                        correctness, performance, reliability, and production problem-solving—not exhaustive API or
+                        configuration memorization.</p>
+                    <p>The goal is not to memorize Spark configuration defaults. The goal is to understand how Spark
+                        executes work, write correct PySpark/SQL pipelines, diagnose performance and reliability issues,
+                        and design systems that remain correct under scale and failure.</p>
+                    <blockquote>
+                        <p><strong>Current documentation baseline (reviewed 3 December 2026):</strong> Apache Spark
+                            <strong>4.3.0</strong> is the current feature release (30 October 2026). Spark
+                            <strong>3.5.10</strong> is the latest 3.5 maintenance release (22 November 2026). The guide
+                            uses Spark 4.3.0 as its current reference and calls out only version differences that
+                            materially change behavior or deployment decisions. Always verify the exact Spark, Scala,
+                            Java, Python, connector, table-format, and vendor-runtime versions used in your environment.
+                        </p>
+                        <p><strong>Scope note:</strong> This repository is an interview-oriented technical reference,
+                            not a guarantee that every API, configuration, connector, and vendor distribution behaves
+                            identically. Version-gated and platform-specific features are flagged. Official
+                            documentation is the final authority for a deployed runtime.</p>
+                    </blockquote>
+                    <h2 id="how-to-use-this-repository">How to Use This Repository</h2>
+                    <p>Use the three-level learning path below. The guide numbers still form a useful end-to-end
+                        sequence, but you do not need to read every advanced reference section before writing and
+                        operating a Spark job. Each chapter distinguishes core concepts from deeper reference material
+                        where that distinction matters.</p>
+                    <h3 id="learning-path-and-guide-index">Learning Path and Guide Index</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="text-align:right">Order</th>
+                                    <th>Guide</th>
+                                    <th>What it teaches</th>
+                                    <th>Recommended level</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="text-align:right">01</td>
+                                    <td><a href="guides/01-Core-Architecture.html">Core Architecture</a></td>
+                                    <td>Driver, executors, cluster manager, SparkContext/SparkSession, DAG,
+                                        jobs/stages/tasks, scheduling, deployment, PySpark and Spark Connect</td>
+                                    <td>Beginner → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">02</td>
+                                    <td><a href="guides/02-RDDs-DataFrames-Datasets.html">RDDs, DataFrames, Datasets</a>
+                                    </td>
+                                    <td>PySpark fundamentals, schemas, transformations/actions, common APIs, windows,
+                                        SQL, UDFs, I/O, RDD pair operations</td>
+                                    <td>Beginner → Intermediate</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">03</td>
+                                    <td><a href="guides/03-Partitioning-Shuffling.html">Partitioning and Shuffling</a>
+                                    </td>
+                                    <td>Input partitions, shuffle internals, repartition/coalesce, AQE, skew, bucketing,
+                                        output layout</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">04</td>
+                                    <td><a href="guides/04-Joins.html">Joins</a></td>
+                                    <td>Logical join semantics, physical strategies, broadcast, sort-merge,
+                                        shuffle-hash, nested-loop, skew and correctness</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">05</td>
+                                    <td><a href="guides/05-Memory-Management.html">Memory Management</a></td>
+                                    <td>Unified memory, heap/off-heap, overhead, Python workers, storage levels, spill,
+                                        broadcast and streaming state</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">06</td>
+                                    <td><a href="guides/06-Performance-Tuning.html">Performance Tuning</a></td>
+                                    <td>Measurement-first optimization, file formats, data layout, plan-based tuning and
+                                        anti-patterns</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">07</td>
+                                    <td><a href="guides/07-Spark-SQL-Catalyst-Internals.html">Spark SQL and Catalyst
+                                            Internals</a></td>
+                                    <td>Analysis, logical optimization, physical planning, code generation, statistics,
+                                        AQE, plan reading</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">08</td>
+                                    <td><a href="guides/08-Structured-Streaming.html">Structured Streaming</a></td>
+                                    <td>Micro-batch, sources/sinks, event time, windows, watermarks, state stores, RTM,
+                                        checkpoints and guarantees</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">09</td>
+                                    <td><a href="guides/09-Fault-Tolerance.html">Fault Tolerance</a></td>
+                                    <td>Retries, executor/driver loss, shuffle recovery, checkpointing, commit
+                                        protocols, idempotency and resilience</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">10</td>
+                                    <td><a href="guides/10-Cluster-Resource-Tuning.html">Cluster and Resource Tuning</a>
+                                    </td>
+                                    <td>Executor/driver sizing, memory math, dynamic allocation,
+                                        YARN/Kubernetes/Standalone, cost and capacity</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">11</td>
+                                    <td><a href="guides/11-Debugging-Monitoring.html">Debugging and Monitoring</a></td>
+                                    <td>Spark UI, event logs, REST API, metrics, logs, JVM/Python diagnosis, slow/wrong
+                                        jobs and runbooks</td>
+                                    <td>Intermediate → Advanced</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">12</td>
+                                    <td><a href="guides/12-Architecture-Design-Tradeoffs.html">Architecture Design
+                                            Trade-offs</a></td>
+                                    <td>Engine selection, batch/stream design, lakehouse, CDC/SCD, data contracts,
+                                        security, cost, operations</td>
+                                    <td>Senior</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">13</td>
+                                    <td><a href="guides/13-Scenario-Based-System-Design.html">Scenario-Based System
+                                            Design</a></td>
+                                    <td>End-to-end case studies: ETL, streaming, skew, JDBC, CDC, backfill, exactly-once
+                                        and multi-tenancy</td>
+                                    <td>Mid → Senior</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">14</td>
+                                    <td><a href="guides/14-Interview-Question-Bank.html">Interview Question Bank</a>
+                                    </td>
+                                    <td>110 interview questions and answer rubrics, from junior foundations to senior
+                                        system design</td>
+                                    <td>All levels</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">15</td>
+                                    <td><a href="guides/15-Hands-On-Labs-and-Capstone.html">Hands-on Labs and
+                                            Capstone</a></td>
+                                    <td>Five executable engineering labs, extension exercises, and a retail data
+                                        platform capstone</td>
+                                    <td>All levels</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <h2 id="learning-path-what-to-master-first">Learning Path: What to Master First</h2>
+                    <h3 id="level-1-core-spark">Level 1 — Core Spark</h3>
+                    <p>Prioritize Guides 01–04 and 07. Be able to explain how an action becomes jobs, stages, and tasks;
+                        write maintainable DataFrame transformations; reason about schemas and NULLs; identify shuffles;
+                        and choose or verify join strategies. Complete the batch ETL and join labs before memorizing
+                        configuration tables.</p>
+                    <h3 id="level-2-production-engineering">Level 2 — Production Engineering</h3>
+                    <p>Prioritize Guides 05–11. Learn to diagnose memory pressure, skew, spill, slow scans, and wrong
+                        results using the Spark UI and physical plans. Build reliable batch and streaming jobs, test
+                        restart behavior, and explain how source replay and sink idempotency work together.</p>
+                    <h3 id="level-3-architecture-and-interview-practice">Level 3 — Architecture and Interview Practice
+                    </h3>
+                    <p>Prioritize Guides 12–15. Practice defending design trade-offs, handling backfills and CDC,
+                        explaining failure windows, and presenting measured performance improvements. Use the interview
+                        bank to test understanding, not as a memorization checklist.</p>
+                    <h3 id="what-to-memorize-and-what-to-look-up">What to memorize — and what to look up</h3>
+                    <p>Know the execution model, API semantics, shuffle and join trade-offs, watermark/state/checkpoint
+                        behavior, failure boundaries, and how to read evidence. Do <strong>not</strong> memorize every
+                        Spark configuration, optimizer class, API overload, or cluster-manager flag. Know where to find
+                        the version-matched documentation and how to validate a setting in the target runtime.</p>
+                    <h2 id="suggested-study-plans">Suggested Study Plans</h2>
+                    <h3 id="four-week-focused-plan">Four-week focused plan</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Week</th>
+                                    <th>Focus</th>
+                                    <th>Deliverable</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>1</td>
+                                    <td>Guides 01–02 + Lab 01</td>
+                                    <td>Explain execution and build/test a typed PySpark ETL job</td>
+                                </tr>
+                                <tr>
+                                    <td>2</td>
+                                    <td>Guides 03–07 + Lab 02</td>
+                                    <td>Read plans; demonstrate a shuffle, join, skew, and measured tuning change</td>
+                                </tr>
+                                <tr>
+                                    <td>3</td>
+                                    <td>Guides 08–11 + Labs 03–05</td>
+                                    <td>Test replay/restart, debug a workload, and explain resource/reliability
+                                        trade-offs</td>
+                                </tr>
+                                <tr>
+                                    <td>4</td>
+                                    <td>Guides 12–15</td>
+                                    <td>Complete architecture scenarios, question bank, and capstone review</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <h3 id="eight-week-junior-to-senior-plan">Eight-week junior-to-senior plan</h3>
+                    <p>Spend the first two weeks on the foundations and DataFrame APIs, the next two on
+                        shuffle/joins/Catalyst/performance, the next two on memory/fault tolerance/streaming/resource
+                        tuning, and the final two on production design, scenario practice, capstone, and mock
+                        interviews. Revisit each guide after building the corresponding lab.</p>
+                    <h3 id="interview-preparation-by-level">Interview preparation by level</h3>
+                    <ul>
+                        <li><strong>Junior:</strong> prioritize 01–02, then the foundational sections of 03–07. Be able
+                            to write transformations, explain lazy evaluation, and reason about schemas, NULLs,
+                            partitions, and joins.</li>
+                        <li><strong>Mid-level:</strong> master 03–11 and the practical labs. Be able to diagnose skew,
+                            OOM, spill, wrong join cardinality, small files, and checkpoint/restart behavior.</li>
+                        <li><strong>Senior:</strong> master all files, especially 08–15. Be able to defend architecture
+                            choices, exactly-once claims, CDC/backfill designs, security/observability, cost, and
+                            operational trade-offs.</li>
+                    </ul>
+                    <h2 id="recommended-prerequisite-knowledge">Recommended Prerequisite Knowledge</h2>
+                    <p>You will learn Spark faster if you are comfortable with:</p>
+                    <ul>
+                        <li>Python fundamentals (functions, iterators, exceptions, modules, virtual environments) and
+                            basic SQL.</li>
+                        <li>Relational modeling, joins, aggregations, window functions, and NULL semantics.</li>
+                        <li>Distributed-systems fundamentals: partial failure, retries, replication, partitioning,
+                            network and disk I/O.</li>
+                        <li>Data engineering foundations: batch ingestion, CDC, schemas, file formats, data quality,
+                            orchestration, and data-lake/lakehouse concepts.</li>
+                        <li>Basic JVM concepts are useful for memory, garbage collection, serialization, and executor
+                            diagnostics, even when writing PySpark.</li>
+                    </ul>
+                    <h2 id="version-and-compatibility-policy">Version and Compatibility Policy</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Area</th>
+                                    <th>Baseline / note</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Current feature-release reference</td>
+                                    <td>Spark 4.3.0 (30 October 2026, per official Spark news/release notes)</td>
+                                </tr>
+                                <tr>
+                                    <td>Common 3.x baseline</td>
+                                    <td>Spark 3.5.x; 3.5.10 is the latest 3.5 maintenance release (22 November 2026)
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Scala binary version</td>
+                                    <td>Spark 4.x uses Scala 2.13 artifacts; Spark 3.x deployments can use the Scala
+                                        binary version for which their distribution/connectors were built. Do not mix
+                                        Scala 2.12/2.13 artifacts.</td>
+                                </tr>
+                                <tr>
+                                    <td>Python</td>
+                                    <td>Spark 4.3.0 PySpark supports Python 3.11 and above; Spark 3.5.x and vendor
+                                        runtimes have their own supported matrices. Match the client and runtime.</td>
+                                </tr>
+                                <tr>
+                                    <td>Java</td>
+                                    <td>Spark 4.3.0 supports Java 17, 21, and 25. Verify the selected 3.5.x distribution
+                                        and vendor runtime separately.</td>
+                                </tr>
+                                <tr>
+                                    <td>Connectors and lakehouse formats</td>
+                                    <td>Validate connector and table-format compatibility with the exact Spark, Scala,
+                                        Java, and catalog versions.</td>
+                                </tr>
+                                <tr>
+                                    <td>Managed platforms</td>
+                                    <td>Vendor distributions may add, backport, deprecate, or change defaults/features.
+                                        Check platform runtime documentation.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>Version-sensitive topics are included only when they affect code, correctness, operations, or a
+                        design decision—for example ANSI behavior, streaming AQE/Real-time Mode, stateful streaming
+                        support, Python/Java compatibility, and executor memory accounting. Configuration defaults are
+                        examples, not portable guarantees.</p>
+                    <h2 id="how-to-learn-from-each-guide">How to Learn from Each Guide</h2>
+                    <p>For each topic:</p>
+                    <ol>
+                        <li>Read the conceptual explanation and draw the flow yourself.</li>
+                        <li>Run the code example in a real compatible Spark environment; this archive is documentation,
+                            not a preconfigured runtime.</li>
+                        <li>Inspect <code>explain("formatted")</code>, Spark UI, task metrics, executor logs, and event
+                            logs.</li>
+                        <li>Change one input (volume, partition count, key distribution, memory, or trigger) and observe
+                            the effect.</li>
+                        <li>Explain the same topic aloud as if an interviewer asked “why” and “what happens when it
+                            fails?”</li>
+                        <li>Complete the related labs and write down measured results from your environment.</li>
+                    </ol>
+                    <h2 id="official-references">Official References</h2>
+                    <p>Use versioned official documentation for exact API semantics and configuration defaults. These
+                        links are intentionally included so you can verify the target runtime rather than relying on
+                        copied default values.</p>
+                    <ul>
+                        <li><a href="https://spark.apache.org/news/" rel="noopener noreferrer" target="_blank">Apache
+                                Spark official news and releases</a></li>
+                        <li><a href="https://spark.apache.org/releases/spark-release-4-3-0.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 release notes</a></li>
+                        <li><a href="https://spark.apache.org/releases/spark-release-3-5-10.html"
+                                rel="noopener noreferrer" target="_blank">Spark 3.5.10 maintenance release notes</a>
+                        </li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/" rel="noopener noreferrer"
+                                target="_blank">Spark 4.3.0 documentation home</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/rdd-programming-guide.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 RDD Programming Guide</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/sql-programming-guide.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 SQL and DataFrames Guide</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/sql-performance-tuning.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 SQL Performance Tuning</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/configuration.html" rel="noopener noreferrer"
+                                target="_blank">Spark 4.3.0 Configuration</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/streaming/index.html" rel="noopener noreferrer"
+                                target="_blank">Spark 4.3.0 Structured Streaming Guide</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/streaming/real-time-mode.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 Structured Streaming Real-time
+                                Mode</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/sql-data-sources-jdbc.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 JDBC Data Source</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/cluster-overview.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 Cluster Overview</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/declarative-pipelines-programming-guide.html"
+                                rel="noopener noreferrer" target="_blank">Spark 4.3.0 Declarative Pipelines Programming
+                                Guide</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/api/python/getting_started/install.html"
+                                rel="noopener noreferrer" target="_blank">PySpark 4.3.0 Installation and
+                                compatibility</a></li>
+                    </ul>
+                    <p>For table formats and connectors, use the official documentation of Apache Iceberg, Delta Lake,
+                        Apache Hudi, Kafka, and the relevant database/cloud provider. Their compatibility matrices and
+                        transactional guarantees are separate from Apache Spark's generic APIs.</p>
+                    <h2 id="practical-lab-projects">Practical Lab Projects</h2>
+                    <p>The five executable labs are bundled with this website. They cover batch ETL, join strategy and
+                        skew, reliable reruns, Structured Streaming recovery, and Spark UI-based debugging. Each project
+                        includes runnable PySpark code, focused tests, expected observations, and extension prompts.
+                        Start at the <a href="labs/index.html">Practical Lab Projects portal</a>.</p>
+                    <h2 id="repository-scope-and-quality-notes">Repository Scope and Quality Notes</h2>
+                    <p>See the <a href="QUALITY-REVIEW.html">Quality Review and Change Log</a> for the file-by-file
+                        refinement summary, technical corrections, validation results, and the boundary between static
+                        validation and runtime testing. Open the <a href="labs/index.html">Practical Lab Projects</a>
+                        for five runnable project walkthroughs, tests, sample data, and code files.</p>
+                    <ul>
+                        <li>These documents focus on Apache Spark and data engineering; they do not attempt to replace
+                            separate deep dives for Kafka, Iceberg, Delta Lake, Hudi, cloud networking, Kubernetes, SQL
+                            databases, or orchestration systems.</li>
+                        <li>Code examples are intended as teaching examples. Replace paths, secrets, credentials,
+                            catalog names, and runtime-specific options before running them.</li>
+                        <li>No Spark cluster/runtime is bundled. Examples require a compatible environment and any
+                            relevant connector packages.</li>
+                        <li>Spark configuration defaults are release- and cluster-manager-dependent. The correct
+                            senior-level habit is to inspect the effective configuration and versioned documentation.
+                        </li>
+                        <li>Exactly-once behavior is not claimed for arbitrary end-to-end pipelines. Always inspect
+                            source replay, checkpoints/state, connector semantics, and sink transactions/idempotency.
+                        </li>
+                    </ul>
+                    <h2 id="suggested-contribution-standard">Suggested Contribution Standard</h2>
+                    <p>When adding or editing a topic, include: a clear definition; why it matters; a conceptual
+                        execution flow; runnable minimal code where relevant; limitations and common misconceptions;
+                        diagnostic evidence; version/platform notes; and interview questions or exercises. Prefer
+                        precise conditional statements over “always,” “never,” or “guaranteed” unless the public
+                        contract truly makes that promise.</p>
+                </article>
+            </div>
+        </main>
+
+    </div>
+    <script defer="" src="assets/app.js"></script>
+</body>
+
+</html>

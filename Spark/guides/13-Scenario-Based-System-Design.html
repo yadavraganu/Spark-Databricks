@@ -1,67 +1,140 @@
 <!DOCTYPE html>
 
-<html data-theme="databricks" lang="en"><head>
-<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="#15243a" name="theme-color"/>
-<meta content="Apache Spark Scenario-Based System Design for Data Engineer Interviews — Apache Spark technical guide" name="description"/>
-<title>Apache Spark Scenario-Based System Design for Data Engineer Interviews | Apache Spark Guides</title>
-<link href="../assets/theme.css" rel="stylesheet"/>
-</head><body>
-<header class="topbar">
-<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
-<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
-<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
-<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
-</header>
-<div class="layout">
-<aside aria-label="Guide navigation" class="sidebar">
-<div class="side-kicker">Learning path</div>
-<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
-<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a aria-current="page" class="active" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
-<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
-</aside>
-<main class="main"><div class="main-inner">
-<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
-<article class="markdown-body"><h1 id="13-apache-spark-scenario-based-system-design-for-data-engineer-interviews">Apache Spark Scenario-Based System Design for Data Engineer Interviews</h1><blockquote>
-<p><strong>Related guides:</strong> <a href="12-Architecture-Design-Tradeoffs.html">architecture design trade-offs</a>, <a href="08-Structured-Streaming.html">Structured Streaming</a>, <a href="09-Fault-Tolerance.html">fault tolerance</a>, <a href="06-Performance-Tuning.html">performance tuning</a>.</p>
-</blockquote>
+<html data-theme="databricks" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#15243a" name="theme-color" />
+    <meta
+        content="Apache Spark Scenario-Based System Design for Data Engineer Interviews — Apache Spark technical guide"
+        name="description" />
+    <title>Apache Spark Scenario-Based System Design for Data Engineer Interviews | Apache Spark Guides</title>
+    <link href="../assets/theme.css" rel="stylesheet" />
+</head>
+
+<body>
+    <header class="topbar">
+        <button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+        <a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark
+                Guides<small>Engineering Field Library</small></span></a>
+        <span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+        <div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme"
+                id="theme-picker">
+                <option value="databricks">Databricks</option>
+                <option value="midnight">Midnight</option>
+                <option value="ocean">Ocean</option>
+                <option value="warm-paper">Warm Paper</option>
+            </select></div>
+    </header>
+    <div class="layout">
+        <aside aria-label="Guide navigation" class="sidebar">
+            <div class="side-kicker">Learning path</div>
+            <div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search" /></div>
+            <details class="guide-nav" open="">
+                <summary>Browse guides<span class="guide-count">15</span></summary>
+                <nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide
+                            Library</span></a><a class="" href="01-Core-Architecture.html"><span
+                            class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class=""
+                        href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming
+                            APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class=""
+                        href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning
+                            &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span
+                            class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and
+                            Tuning</span></a><a class="" href="05-Memory-Management.html"><span
+                            class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory,
+                            and State</span></a><a class="" href="06-Performance-Tuning.html"><span
+                            class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code
+                            Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span
+                            class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to
+                            Execution</span></a><a class="" href="08-Structured-Streaming.html"><span
+                            class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State,
+                            Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span
+                            class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data
+                            Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span
+                            class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete
+                            Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span
+                            class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete
+                            Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span
+                            class="nav-num">12</span><span>Spark Architecture Design and Engineering
+                            Trade-offs</span></a><a aria-current="page" class="active"
+                        href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark
+                            Scenario-Based System Design for Data Engineer Interviews</span></a><a class=""
+                        href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark
+                            Interview Question Bank: Junior to Senior</span></a><a class=""
+                        href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark
+                            Hands-on Labs and Capstone</span></a></nav>
+            </details>
+            <div class="empty-search">No matching guides</div>
+            <div class="side-foot">15 technical guides<br />Apache Spark · Data Engineering</div>
+        </aside>
+        <main class="main">
+            <div class="main-inner">
+                <div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+                <article class="markdown-body">
+                    <h1 id="13-apache-spark-scenario-based-system-design-for-data-engineer-interviews">Apache Spark
+                        Scenario-Based System Design for Data Engineer Interviews</h1>
+                    <blockquote>
+                        <p><strong>Related guides:</strong> <a href="12-Architecture-Design-Tradeoffs.html">architecture
+                                design trade-offs</a>, <a href="08-Structured-Streaming.html">Structured Streaming</a>,
+                            <a href="09-Fault-Tolerance.html">fault tolerance</a>, <a
+                                href="06-Performance-Tuning.html">performance tuning</a>.</p>
+                    </blockquote>
 
 
 
-<h2 id="1-a-repeatable-system-design-answer-framework">1. A Repeatable System-Design Answer Framework</h2>
-<p>Start with questions. Do not jump straight to a cluster size or a Spark API.</p>
-<h3 id="11-requirements-checklist">1.1 Requirements checklist</h3>
-<ul>
-<li><strong>Scale:</strong> average and peak input bytes/rows per second or day; total history; expected growth.</li>
-<li><strong>Freshness:</strong> maximum end-to-end latency and p95/p99 latency; daily or intraday SLA.</li>
-<li><strong>Semantics:</strong> duplicates, ordering, late arrival, deletes, corrections, event-time vs processing-time.</li>
-<li><strong>Data model:</strong> source schema, keys, grain, dimensions, output contracts, consumers.</li>
-<li><strong>Availability:</strong> source retention, checkpoint durability, recovery time, RPO/RTO.</li>
-<li><strong>Operations:</strong> orchestration, deployment, monitoring, backfill, schema change, access control.</li>
-<li><strong>Cost:</strong> compute budget, storage lifecycle, database load, always-on vs scheduled capacity.</li>
-</ul>
-<p>If the interviewer omits values, state assumptions and continue. Example: “I will assume 2 TB/day of compressed source files, a 2-hour batch SLA, seven years of retained history, and a daily correction window. I would revisit sizing after measuring actual scan and shuffle throughput.”</p>
-<h3 id="12-structure-the-answer">1.2 Structure the answer</h3>
-<ol>
-<li>Requirement clarification and assumptions.</li>
-<li>High-level architecture diagram.</li>
-<li>Data ingestion and raw retention.</li>
-<li>Processing transformations and state/key semantics.</li>
-<li>Storage/table layout and serving model.</li>
-<li>Correctness, retries, checkpoints, and idempotency.</li>
-<li>Scale and performance design.</li>
-<li>Monitoring, security, cost, and operational recovery.</li>
-<li>Trade-offs and alternatives.</li>
-</ol>
-<h3 id="13-always-state-the-grain-and-key">1.3 Always state the grain and key</h3>
-<p>For every table or aggregate, say what one row represents and what uniquely identifies it. “Daily sales” is incomplete; “one row per business date, store ID, product ID, and currency” is testable. The grain determines deduplication, joins, aggregation, and reconciliation.</p>
-<hr/>
-<h2 id="2-scenario-1-build-a-daily-petabyte-scale-lakehouse-etl">2. Scenario 1 — Build a Daily Petabyte-Scale Lakehouse ETL</h2>
-<p><strong>Prompt:</strong> A retailer receives clickstream, orders, inventory, and customer data. It must process a large daily volume, publish curated tables before business hours, preserve history, and support BI and ML.</p>
-<h3 id="clarify">Clarify</h3>
-<p>Ask for compressed vs uncompressed size, daily peak, lateness, full-refresh vs incremental source capability, required dimensions, query patterns, data retention, SLA, and whether a transactional table format is available.</p>
-<h3 id="reference-design">Reference design</h3>
-<pre data-language="text"><code class="language-text">Sources: Kafka / CDC / object files / JDBC snapshots
+                    <h2 id="1-a-repeatable-system-design-answer-framework">1. A Repeatable System-Design Answer
+                        Framework</h2>
+                    <p>Start with questions. Do not jump straight to a cluster size or a Spark API.</p>
+                    <h3 id="11-requirements-checklist">1.1 Requirements checklist</h3>
+                    <ul>
+                        <li><strong>Scale:</strong> average and peak input bytes/rows per second or day; total history;
+                            expected growth.</li>
+                        <li><strong>Freshness:</strong> maximum end-to-end latency and p95/p99 latency; daily or
+                            intraday SLA.</li>
+                        <li><strong>Semantics:</strong> duplicates, ordering, late arrival, deletes, corrections,
+                            event-time vs processing-time.</li>
+                        <li><strong>Data model:</strong> source schema, keys, grain, dimensions, output contracts,
+                            consumers.</li>
+                        <li><strong>Availability:</strong> source retention, checkpoint durability, recovery time,
+                            RPO/RTO.</li>
+                        <li><strong>Operations:</strong> orchestration, deployment, monitoring, backfill, schema change,
+                            access control.</li>
+                        <li><strong>Cost:</strong> compute budget, storage lifecycle, database load, always-on vs
+                            scheduled capacity.</li>
+                    </ul>
+                    <p>If the interviewer omits values, state assumptions and continue. Example: “I will assume 2 TB/day
+                        of compressed source files, a 2-hour batch SLA, seven years of retained history, and a daily
+                        correction window. I would revisit sizing after measuring actual scan and shuffle throughput.”
+                    </p>
+                    <h3 id="12-structure-the-answer">1.2 Structure the answer</h3>
+                    <ol>
+                        <li>Requirement clarification and assumptions.</li>
+                        <li>High-level architecture diagram.</li>
+                        <li>Data ingestion and raw retention.</li>
+                        <li>Processing transformations and state/key semantics.</li>
+                        <li>Storage/table layout and serving model.</li>
+                        <li>Correctness, retries, checkpoints, and idempotency.</li>
+                        <li>Scale and performance design.</li>
+                        <li>Monitoring, security, cost, and operational recovery.</li>
+                        <li>Trade-offs and alternatives.</li>
+                    </ol>
+                    <h3 id="13-always-state-the-grain-and-key">1.3 Always state the grain and key</h3>
+                    <p>For every table or aggregate, say what one row represents and what uniquely identifies it. “Daily
+                        sales” is incomplete; “one row per business date, store ID, product ID, and currency” is
+                        testable. The grain determines deduplication, joins, aggregation, and reconciliation.</p>
+                    <hr />
+                    <h2 id="2-scenario-1-build-a-daily-petabyte-scale-lakehouse-etl">2. Scenario 1 — Build a Daily
+                        Petabyte-Scale Lakehouse ETL</h2>
+                    <p><strong>Prompt:</strong> A retailer receives clickstream, orders, inventory, and customer data.
+                        It must process a large daily volume, publish curated tables before business hours, preserve
+                        history, and support BI and ML.</p>
+                    <h3 id="clarify">Clarify</h3>
+                    <p>Ask for compressed vs uncompressed size, daily peak, lateness, full-refresh vs incremental source
+                        capability, required dimensions, query patterns, data retention, SLA, and whether a
+                        transactional table format is available.</p>
+                    <h3 id="reference-design">Reference design</h3>
+                    <pre data-language="text"><code class="language-text">Sources: Kafka / CDC / object files / JDBC snapshots
                      |
           Immutable landing (Bronze)
                      |
@@ -77,32 +150,48 @@
 
 Catalog + orchestration + data quality + lineage + monitoring
 </code></pre>
-<h3 id="design-choices">Design choices</h3>
-<ul>
-<li>Land original data and source metadata before complex transformation. Retain raw data long enough for corrections and rebuilds.</li>
-<li>Prefer incremental ingestion when the source supplies a trustworthy change stream or high-water mark. Use periodic full reconciliation to detect source-side misses.</li>
-<li>Use Spark DataFrames/SQL for transformations. Push filters/projections close to reads. Avoid unnecessary Python UDFs.</li>
-<li>Use an appropriate table format/catalog for transactional updates, snapshots, schema/partition evolution, and concurrency. Plain Parquet folders alone do not provide table-level ACID semantics.</li>
-<li>Partition by coarse, common filters (often date) and use compaction/appropriate clustering where the format supports it. Avoid high-cardinality directory partitioning.</li>
-<li>Collect table statistics and inspect the executed plans for fact-dimension joins. Broadcast only genuinely small dimensions.</li>
-<li>Use a run ID, source watermark, table snapshot/version, quality metrics, and a publish/commit boundary.</li>
-</ul>
-<h3 id="scaling-and-reliability">Scaling and reliability</h3>
-<p>Estimate input split count based on splittability and target scan partition size; choose shuffle parallelism based on shuffle volume, skew, and task runtime. Benchmark on a representative slice and extrapolate carefully. Use AQE for eligible batch SQL plans, but still measure skewed keys. Design retries to be idempotent; stage outputs and publish atomically where supported.</p>
-<h3 id="interview-follow-ups">Interview follow-ups</h3>
-<ul>
-<li>How do you rerun one historical day without overwriting newer records?</li>
-<li>What if a source file arrives late after the gold table is published?</li>
-<li>How do you prove that revenue totals reconcile from raw to gold?</li>
-<li>How do you change the partition strategy when table size grows?</li>
-</ul>
-<hr/>
-<h2 id="3-scenario-2-kafka-events-to-near-real-time-aggregates">3. Scenario 2 — Kafka Events to Near-Real-Time Aggregates</h2>
-<p><strong>Prompt:</strong> Process order events from Kafka, deduplicate producer retries, calculate five-minute sales metrics by region, and publish results with a freshness target of a few minutes.</p>
-<h3 id="clarify-2">Clarify</h3>
-<p>Ask the event schema, Kafka partition count, peak rate, event-time reliability, late-arrival distribution, duplicate identifier, required output mode, sink semantics, and recovery retention.</p>
-<h3 id="reference-design-2">Reference design</h3>
-<pre data-language="text"><code class="language-text">Producers → Kafka topic (keyed by order/event key)
+                    <h3 id="design-choices">Design choices</h3>
+                    <ul>
+                        <li>Land original data and source metadata before complex transformation. Retain raw data long
+                            enough for corrections and rebuilds.</li>
+                        <li>Prefer incremental ingestion when the source supplies a trustworthy change stream or
+                            high-water mark. Use periodic full reconciliation to detect source-side misses.</li>
+                        <li>Use Spark DataFrames/SQL for transformations. Push filters/projections close to reads. Avoid
+                            unnecessary Python UDFs.</li>
+                        <li>Use an appropriate table format/catalog for transactional updates, snapshots,
+                            schema/partition evolution, and concurrency. Plain Parquet folders alone do not provide
+                            table-level ACID semantics.</li>
+                        <li>Partition by coarse, common filters (often date) and use compaction/appropriate clustering
+                            where the format supports it. Avoid high-cardinality directory partitioning.</li>
+                        <li>Collect table statistics and inspect the executed plans for fact-dimension joins. Broadcast
+                            only genuinely small dimensions.</li>
+                        <li>Use a run ID, source watermark, table snapshot/version, quality metrics, and a
+                            publish/commit boundary.</li>
+                    </ul>
+                    <h3 id="scaling-and-reliability">Scaling and reliability</h3>
+                    <p>Estimate input split count based on splittability and target scan partition size; choose shuffle
+                        parallelism based on shuffle volume, skew, and task runtime. Benchmark on a representative slice
+                        and extrapolate carefully. Use AQE for eligible batch SQL plans, but still measure skewed keys.
+                        Design retries to be idempotent; stage outputs and publish atomically where supported.</p>
+                    <h3 id="interview-follow-ups">Interview follow-ups</h3>
+                    <ul>
+                        <li>How do you rerun one historical day without overwriting newer records?</li>
+                        <li>What if a source file arrives late after the gold table is published?</li>
+                        <li>How do you prove that revenue totals reconcile from raw to gold?</li>
+                        <li>How do you change the partition strategy when table size grows?</li>
+                    </ul>
+                    <hr />
+                    <h2 id="3-scenario-2-kafka-events-to-near-real-time-aggregates">3. Scenario 2 — Kafka Events to
+                        Near-Real-Time Aggregates</h2>
+                    <p><strong>Prompt:</strong> Process order events from Kafka, deduplicate producer retries, calculate
+                        five-minute sales metrics by region, and publish results with a freshness target of a few
+                        minutes.</p>
+                    <h3 id="clarify-2">Clarify</h3>
+                    <p>Ask the event schema, Kafka partition count, peak rate, event-time reliability, late-arrival
+                        distribution, duplicate identifier, required output mode, sink semantics, and recovery
+                        retention.</p>
+                    <h3 id="reference-design-2">Reference design</h3>
+                    <pre data-language="text"><code class="language-text">Producers → Kafka topic (keyed by order/event key)
                   |
        Structured Streaming micro-batch
                   |
@@ -114,8 +203,8 @@ Catalog + orchestration + data quality + lineage + monitoring
                   |
        BI / alerting / downstream consumers
 </code></pre>
-<h3 id="core-query-shape">Core query shape</h3>
-<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+                    <h3 id="core-query-shape">Core query shape</h3>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
 
 parsed = raw.select(
     F.from_json(F.col("value").cast("string"), event_schema).alias("event")
@@ -132,99 +221,131 @@ metrics = (
     )
 )
 </code></pre>
-<p><code>dropDuplicatesWithinWatermark</code> is available in modern Spark releases (introduced in Spark 3.5); verify the target runtime and semantics. The example counts the deduplicated event rows, not arbitrary distinct business keys. For distinct business-entity metrics, design explicit bounded deduplication/state or a downstream batch/table aggregation; do not assume streaming <code>countDistinct</code> is supported.</p>
-<h3 id="correctness-and-operations">Correctness and operations</h3>
-<ul>
-<li>Set a durable checkpoint path unique to this query.</li>
-<li>Use the Kafka source offsets/checkpoint for replay; configure <code>startingOffsets</code> only for a new query without a checkpoint. Existing checkpoints determine recovery offsets.</li>
-<li>Choose append/update/complete output mode according to the aggregate and sink semantics.</li>
-<li>Specify what happens to events later than the watermark: dropped from stateful results, routed to a separate late-event path, or handled by periodic correction jobs.</li>
-<li>Monitor Kafka lag, input rate, processing rate, batch duration, watermark, state size, failures, and sink latency.</li>
-<li>Kafka sink delivery is at-least-once. A downstream table or database needs idempotency/transaction handling.</li>
-</ul>
-<h3 id="rtm-decision">RTM decision</h3>
-<p>Use micro-batch as the default. Consider Spark Real-time Mode only after confirming the target Spark release supports every required operator, language API, source, and sink. As of Spark 4.3, RTM supports a limited set of stateful operations; it is not a drop-in replacement for all Structured Streaming queries.</p>
-<hr/>
-<h2 id="4-scenario-3-diagnose-a-spark-job-that-became-5-slower">4. Scenario 3 — Diagnose a Spark Job That Became 5× Slower</h2>
-<p><strong>Prompt:</strong> A daily ETL used to take 20 minutes and now takes 100 minutes. No code change was deployed.</p>
-<h3 id="investigation-sequence">Investigation sequence</h3>
-<ol>
-<li>Compare input bytes and rows, file count, file-size distribution, schema, and data skew between runs.</li>
-<li>Compare the slowest jobs/stages and per-task duration distribution in Spark UI/History Server.</li>
-<li>Inspect shuffle read/write, remote reads, spill, GC time, executor loss, and task retries.</li>
-<li>Compare initial and final executed plans: join strategy, partition pruning, pushed filters, AQE skew/coalescing decisions, and statistics.</li>
-<li>Compare executor count/cores/memory, queue contention, node type, autoscaling delay, and storage/network service health.</li>
-<li>Reproduce on a stable data snapshot and change one factor at a time.</li>
-</ol>
-<h3 id="symptom-to-cause-map">Symptom-to-cause map</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Evidence</th>
-<th>Likely cause</th>
-<th>Validation</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Same code, much larger input</td>
-<td>Data growth</td>
-<td>Input metrics and file count</td>
-</tr>
-<tr>
-<td>A few tasks dominate stage time</td>
-<td>Data skew, hot key, or single large/unsplittable input</td>
-<td>Per-task input/shuffle bytes and duration</td>
-</tr>
-<tr>
-<td>High disk spill and GC</td>
-<td>Partitions too large, cache pressure, low memory per task</td>
-<td>Task-level spill, GC, executor memory, partition sizes</td>
-</tr>
-<tr>
-<td>More shuffle bytes</td>
-<td>Join cardinality changed, plan changed, unnecessary repartition</td>
-<td>SQL plan and intermediate row counts</td>
-</tr>
-<tr>
-<td>Fewer executors or long gaps before tasks</td>
-<td>Resource allocation or cluster contention</td>
-<td>Executors tab, scheduler/cluster-manager events</td>
-</tr>
-<tr>
-<td>File scan much slower, many tiny files</td>
-<td>Small-file/listing/metadata overhead</td>
-<td>File counts, scan planning time, table maintenance history</td>
-</tr>
-<tr>
-<td>Plan changed to sort-merge instead of broadcast</td>
-<td>Statistics changed or table grew</td>
-<td>Compare statistics, explain plans, actual sizes</td>
-</tr>
-</tbody>
-</table></div>
-<p>Do not start by doubling the cluster. More executors cannot fix a skewed single partition, bad join cardinality, missing partition pruning, or a slow serial source query.</p>
-<hr/>
-<h2 id="5-scenario-4-fix-a-skewed-large-large-join">5. Scenario 4 — Fix a Skewed Large-Large Join</h2>
-<p><strong>Prompt:</strong> Two large fact-like datasets are joined on <code>customer_id</code>. Most partitions finish quickly, but a few tasks run for 45 minutes and spill heavily.</p>
-<h3 id="diagnose">Diagnose</h3>
-<ul>
-<li>Compare task-level shuffle read sizes and duration percentiles; inspect keys with the largest frequency.</li>
-<li>Check whether NULL, default, or sentinel keys form a hot group.</li>
-<li>Check join cardinality and duplicate keys; a many-to-many join can legitimately multiply records.</li>
-<li>Inspect if AQE skew-join handling is enabled and actually split the relevant skewed shuffle partitions.</li>
-</ul>
-<h3 id="mitigation-ladder">Mitigation ladder</h3>
-<ol>
-<li>Filter irrelevant rows and project only required columns before the join.</li>
-<li>Fix the data model if a sentinel key or bad default value creates artificial skew.</li>
-<li>Let AQE handle eligible sort-merge join skew where possible; verify the final plan.</li>
-<li>Salt only the hot keys: replicate the corresponding small-side rows across salt buckets and assign stable salt values to large-side rows. Preserve the original join semantics and remove the salt helper column after the join.</li>
-<li>Consider separate hot-key and normal-key branches if skew is highly concentrated and a general salting approach is too expensive.</li>
-<li>Consider broadcast only if one filtered side is truly small enough for the driver and each executor.</li>
-</ol>
-<h3 id="salting-concept">Salting concept</h3>
-<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+                    <p><code>dropDuplicatesWithinWatermark</code> is available in modern Spark releases (introduced in
+                        Spark 3.5); verify the target runtime and semantics. The example counts the deduplicated event
+                        rows, not arbitrary distinct business keys. For distinct business-entity metrics, design
+                        explicit bounded deduplication/state or a downstream batch/table aggregation; do not assume
+                        streaming <code>countDistinct</code> is supported.</p>
+                    <h3 id="correctness-and-operations">Correctness and operations</h3>
+                    <ul>
+                        <li>Set a durable checkpoint path unique to this query.</li>
+                        <li>Use the Kafka source offsets/checkpoint for replay; configure <code>startingOffsets</code>
+                            only for a new query without a checkpoint. Existing checkpoints determine recovery offsets.
+                        </li>
+                        <li>Choose append/update/complete output mode according to the aggregate and sink semantics.
+                        </li>
+                        <li>Specify what happens to events later than the watermark: dropped from stateful results,
+                            routed to a separate late-event path, or handled by periodic correction jobs.</li>
+                        <li>Monitor Kafka lag, input rate, processing rate, batch duration, watermark, state size,
+                            failures, and sink latency.</li>
+                        <li>Kafka sink delivery is at-least-once. A downstream table or database needs
+                            idempotency/transaction handling.</li>
+                    </ul>
+                    <h3 id="rtm-decision">RTM decision</h3>
+                    <p>Use micro-batch as the default. Consider Spark Real-time Mode only after confirming the target
+                        Spark release supports every required operator, language API, source, and sink. As of Spark 4.3,
+                        RTM supports a limited set of stateful operations; it is not a drop-in replacement for all
+                        Structured Streaming queries.</p>
+                    <hr />
+                    <h2 id="4-scenario-3-diagnose-a-spark-job-that-became-5-slower">4. Scenario 3 — Diagnose a Spark Job
+                        That Became 5× Slower</h2>
+                    <p><strong>Prompt:</strong> A daily ETL used to take 20 minutes and now takes 100 minutes. No code
+                        change was deployed.</p>
+                    <h3 id="investigation-sequence">Investigation sequence</h3>
+                    <ol>
+                        <li>Compare input bytes and rows, file count, file-size distribution, schema, and data skew
+                            between runs.</li>
+                        <li>Compare the slowest jobs/stages and per-task duration distribution in Spark UI/History
+                            Server.</li>
+                        <li>Inspect shuffle read/write, remote reads, spill, GC time, executor loss, and task retries.
+                        </li>
+                        <li>Compare initial and final executed plans: join strategy, partition pruning, pushed filters,
+                            AQE skew/coalescing decisions, and statistics.</li>
+                        <li>Compare executor count/cores/memory, queue contention, node type, autoscaling delay, and
+                            storage/network service health.</li>
+                        <li>Reproduce on a stable data snapshot and change one factor at a time.</li>
+                    </ol>
+                    <h3 id="symptom-to-cause-map">Symptom-to-cause map</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Evidence</th>
+                                    <th>Likely cause</th>
+                                    <th>Validation</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Same code, much larger input</td>
+                                    <td>Data growth</td>
+                                    <td>Input metrics and file count</td>
+                                </tr>
+                                <tr>
+                                    <td>A few tasks dominate stage time</td>
+                                    <td>Data skew, hot key, or single large/unsplittable input</td>
+                                    <td>Per-task input/shuffle bytes and duration</td>
+                                </tr>
+                                <tr>
+                                    <td>High disk spill and GC</td>
+                                    <td>Partitions too large, cache pressure, low memory per task</td>
+                                    <td>Task-level spill, GC, executor memory, partition sizes</td>
+                                </tr>
+                                <tr>
+                                    <td>More shuffle bytes</td>
+                                    <td>Join cardinality changed, plan changed, unnecessary repartition</td>
+                                    <td>SQL plan and intermediate row counts</td>
+                                </tr>
+                                <tr>
+                                    <td>Fewer executors or long gaps before tasks</td>
+                                    <td>Resource allocation or cluster contention</td>
+                                    <td>Executors tab, scheduler/cluster-manager events</td>
+                                </tr>
+                                <tr>
+                                    <td>File scan much slower, many tiny files</td>
+                                    <td>Small-file/listing/metadata overhead</td>
+                                    <td>File counts, scan planning time, table maintenance history</td>
+                                </tr>
+                                <tr>
+                                    <td>Plan changed to sort-merge instead of broadcast</td>
+                                    <td>Statistics changed or table grew</td>
+                                    <td>Compare statistics, explain plans, actual sizes</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>Do not start by doubling the cluster. More executors cannot fix a skewed single partition, bad
+                        join cardinality, missing partition pruning, or a slow serial source query.</p>
+                    <hr />
+                    <h2 id="5-scenario-4-fix-a-skewed-large-large-join">5. Scenario 4 — Fix a Skewed Large-Large Join
+                    </h2>
+                    <p><strong>Prompt:</strong> Two large fact-like datasets are joined on <code>customer_id</code>.
+                        Most partitions finish quickly, but a few tasks run for 45 minutes and spill heavily.</p>
+                    <h3 id="diagnose">Diagnose</h3>
+                    <ul>
+                        <li>Compare task-level shuffle read sizes and duration percentiles; inspect keys with the
+                            largest frequency.</li>
+                        <li>Check whether NULL, default, or sentinel keys form a hot group.</li>
+                        <li>Check join cardinality and duplicate keys; a many-to-many join can legitimately multiply
+                            records.</li>
+                        <li>Inspect if AQE skew-join handling is enabled and actually split the relevant skewed shuffle
+                            partitions.</li>
+                    </ul>
+                    <h3 id="mitigation-ladder">Mitigation ladder</h3>
+                    <ol>
+                        <li>Filter irrelevant rows and project only required columns before the join.</li>
+                        <li>Fix the data model if a sentinel key or bad default value creates artificial skew.</li>
+                        <li>Let AQE handle eligible sort-merge join skew where possible; verify the final plan.</li>
+                        <li>Salt only the hot keys: replicate the corresponding small-side rows across salt buckets and
+                            assign stable salt values to large-side rows. Preserve the original join semantics and
+                            remove the salt helper column after the join.</li>
+                        <li>Consider separate hot-key and normal-key branches if skew is highly concentrated and a
+                            general salting approach is too expensive.</li>
+                        <li>Consider broadcast only if one filtered side is truly small enough for the driver and each
+                            executor.</li>
+                    </ol>
+                    <h3 id="salting-concept">Salting concept</h3>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
 
 salt_buckets = 16
 large_salted = large_df.withColumn(
@@ -236,246 +357,366 @@ small_salted = (
 )
 joined = large_salted.join(small_salted, ["customer_id", "salt"], "inner")
 </code></pre>
-<p>This is illustrative: <code>stable_row_id</code> must exist and identify rows deterministically. Replication multiplies the small-side data by the salt-bucket count; choose the count based on observed skew and cost. If the small side is not small, salting can worsen the workload. Test row counts against an unsalted reference on a small dataset.</p>
-<hr/>
-<h2 id="6-scenario-5-ingest-a-large-relational-table-through-jdbc">6. Scenario 5 — Ingest a Large Relational Table Through JDBC</h2>
-<p><strong>Prompt:</strong> Load hundreds of millions of rows from PostgreSQL/Oracle into a data lake without overwhelming the source database.</p>
-<h3 id="design">Design</h3>
-<ul>
-<li>Agree on a consistent source snapshot or extraction boundary (snapshot isolation, CDC position, or reliable update timestamp).</li>
-<li>Select a supported split column with balanced distribution and suitable numeric/date/timestamp type.</li>
-<li>Set <code>numPartitions</code> to a conservative concurrent-connection budget—not merely the Spark core count.</li>
-<li>Push source filters and project only needed columns; use a source-side query where safe.</li>
-<li>Avoid a single highly skewed partition range; inspect per-task row counts and elapsed time.</li>
-<li>Use a staging location/table and record the extraction watermark.</li>
-</ul>
-<h3 id="critical-jdbc-gotcha">Critical JDBC gotcha</h3>
-<p><code>lowerBound</code> and <code>upperBound</code> are used to calculate partition stride; they do <strong>not</strong> filter the source rows. Add an explicit <code>WHERE</code> predicate for a bounded extract. Too many JDBC partitions can cause connection exhaustion, lock pressure, query contention, and worse source performance.</p>
-<h3 id="alternatives">Alternatives</h3>
-<p>For very large or frequent extracts, evaluate CDC/log-based replication, source-side export to object storage, database-native unload, or a read replica. The best option depends on source load policy, latency, and operational control.</p>
-<hr/>
-<h2 id="7-scenario-6-design-cdc-and-scd-type-2-dimensions">7. Scenario 6 — Design CDC and SCD Type 2 Dimensions</h2>
-<p><strong>Prompt:</strong> A customer table emits insert, update, and delete events. The analytics team needs the current record and full historical versions.</p>
-<h3 id="required-event-fields">Required event fields</h3>
-<p>Primary key, operation (<code>I/U/D</code>), changed fields or after-image, source transaction/LSN/sequence, event or source commit time, and schema version. Preserve source ordering; processing timestamp alone is not a reliable event order.</p>
-<h3 id="scd-type-2-target">SCD Type 2 target</h3>
-<p>Typical columns: business key, descriptive attributes, <code>effective_from</code>, <code>effective_to</code>, <code>is_current</code>, source sequence, and audit columns. Define an interval convention such as <code>[effective_from, effective_to)</code> to avoid overlap ambiguity.</p>
-<h3 id="processing-design">Processing design</h3>
-<ol>
-<li>Land CDC records immutably and deduplicate using a source-native event identity/sequence.</li>
-<li>Order events by source sequence within a business key; detect gaps or out-of-order records.</li>
-<li>Resolve multiple changes for the same key in one micro-batch according to source ordering.</li>
-<li>Compare new attributes with the current row; avoid creating a new version for a no-op change if the contract says not to.</li>
-<li>Close the prior current row and insert a new current row in a transactional table operation or controlled staged process.</li>
-<li>Handle deletes explicitly (end-date current record, create a tombstone, or physically remove according to policy).</li>
-<li>Reconcile one-current-row-per-key, no-overlap intervals, and source-to-target counts.</li>
-</ol>
-<p>A Spark DataFrame transformation by itself cannot make a two-step update+insert atomic in a plain Parquet directory. Use a table format/database with the required transactional merge semantics or build a staged, recoverable publish protocol.</p>
-<hr/>
-<h2 id="8-scenario-7-exactly-once-effects-from-kafka-to-a-database">8. Scenario 7 — Exactly-Once Effects From Kafka to a Database</h2>
-<p><strong>Prompt:</strong> A streaming application consumes Kafka and writes each event to an external relational database. Duplicates are unacceptable.</p>
-<h3 id="explain-the-failure-window">Explain the failure window</h3>
-<p>Suppose Spark sends a database insert for batch 42 and the database commits it. Before Spark records batch 42 as committed in its checkpoint, the driver crashes. When the query restarts, it may replay batch 42. A normal insert can duplicate records.</p>
-<h3 id="design-options">Design options</h3>
-<ul>
-<li><strong>Idempotent upsert:</strong> use a stable event ID as a unique constraint and upsert. Replaying the same event produces the same final database state.</li>
-<li><strong>Transactional batch key:</strong> write the batch's data and a batch-completion marker in one database transaction. On restart, check the marker before reapplying. This must be safe with concurrent/retried writers.</li>
-<li><strong>Staging + merge:</strong> write each batch to a staging table with deterministic IDs, then execute a database-native merge/transaction and mark the batch complete.</li>
-<li><strong>Use a transactional lakehouse sink:</strong> when consumers can read the lakehouse table and the integration supports the required semantics.</li>
-</ul>
-<h3 id="avoid">Avoid</h3>
-<ul>
-<li>Claiming exactly-once because the source is Kafka or because a checkpoint exists.</li>
-<li>Using <code>foreachBatch</code> without idempotency/transaction logic.</li>
-<li>Performing one database insert per row from a Python UDF.</li>
-<li>Assuming Spark's task retry protocol can roll back external commits.</li>
-</ul>
-<p>State the actual guarantee precisely: “The source is replayable; the Spark query restores offsets from a durable checkpoint; the sink enforces unique event IDs with an atomic upsert, so retries are idempotent and the final database state has one logical row per event.”</p>
-<hr/>
-<h2 id="9-scenario-8-small-files-and-slow-lake-queries">9. Scenario 8 — Small Files and Slow Lake Queries</h2>
-<p><strong>Prompt:</strong> A table contains tens of millions of Parquet files, many only a few kilobytes, and Spark queries spend minutes planning before scanning.</p>
-<h3 id="root-causes">Root causes</h3>
-<p>Too many small upstream writes, over-partitioned output paths, frequent tiny streaming commits, too many writer tasks, or partition columns with high cardinality. The cost appears in listing, metadata, task scheduling, and file open overhead—not only in bytes scanned.</p>
-<h3 id="remediation">Remediation</h3>
-<ul>
-<li>Measure file count and size distribution by table partition.</li>
-<li>Compact small files using the table format's supported maintenance process or a controlled rewrite.</li>
-<li>Choose a realistic target file size based on storage, workload, and engine; do not blindly enforce one universal number.</li>
-<li>Reduce high-cardinality <code>partitionBy</code> columns; consider clustering/sorting only when supported and justified by query patterns.</li>
-<li>Control writer task count and small incremental commits; avoid <code>coalesce(1)</code> for large tables.</li>
-<li>Retain atomic commit semantics and avoid rewriting partitions while readers depend on an inconsistent path state.</li>
-</ul>
-<p>Monitor planning time, files scanned, scan bytes, task count, and data-skipping/pruning metrics after compaction.</p>
-<hr/>
-<h2 id="10-scenario-9-unbounded-streaming-state-and-memory-growth">10. Scenario 9 — Unbounded Streaming State and Memory Growth</h2>
-<p><strong>Prompt:</strong> A Structured Streaming aggregate runs well for several days, then executor memory grows until the application fails.</p>
-<h3 id="diagnose-state-first">Diagnose state first</h3>
-<p>Inspect <code>stateOperators</code> in query progress: rows total/updated/removed, memory, custom state metrics, and watermark. Also check input event-time distribution and whether the watermark advances.</p>
-<h3 id="common-causes">Common causes</h3>
-<ul>
-<li>No watermark on a stateful operator.</li>
-<li>Watermark column missing, incorrectly typed, or not advancing.</li>
-<li>Deduplication key does not include/bind event time correctly and no <code>dropDuplicatesWithinWatermark</code> is used.</li>
-<li>Stream-stream join lacks watermarks or a time-range condition.</li>
-<li>Complete output mode intentionally retains the full aggregate result.</li>
-<li>Very high-cardinality grouping key or a hot key creates enormous state.</li>
-<li>State store reloads repeatedly due poor locality or executor churn.</li>
-</ul>
-<h3 id="fixes">Fixes</h3>
-<p>Define event-time and late-data requirements with the business, add supported watermark and time constraints, constrain state with timeouts/TTL where applicable, reduce cardinality, choose a state store such as RocksDB only when suitable, and budget native memory in container overhead. A larger heap does not repair logically unbounded state.</p>
-<hr/>
-<h2 id="11-scenario-10-backfill-years-of-history-while-streaming-continues">11. Scenario 10 — Backfill Years of History While Streaming Continues</h2>
-<p><strong>Prompt:</strong> A real-time pipeline writes current transactions to a curated table. The business requests a three-year backfill and the backfill must not overwrite newer streaming data.</p>
-<h3 id="design-questions">Design questions</h3>
-<ul>
-<li>Is the target partitioned by event date and is the backfill limited to closed historical intervals?</li>
-<li>Do historical and streaming records have a source event ID and source precedence/sequence?</li>
-<li>Can the backfill write to a separate table/version and publish through a controlled swap/merge?</li>
-<li>Is there a period where both jobs write the same table partitions?</li>
-</ul>
-<h3 id="safer-patterns">Safer patterns</h3>
-<ol>
-<li>Backfill to an isolated target or staging table, validate, then publish atomically or merge into the production target with a source-sequence precedence rule.</li>
-<li>Backfill date/key ranges that do not overlap the active stream's write horizon, then reconcile late-arrival windows separately.</li>
-<li>Coordinate with the streaming job through orchestration, table transactions, and partition-level ownership; avoid concurrent non-transactional writes to the same folder.</li>
-<li>Record the backfill run ID, source snapshot/offset, table version, and reconciliation results.</li>
-</ol>
-<p>A blind <code>overwrite</code> of a shared output path is not a safe backfill strategy.</p>
-<hr/>
-<h2 id="12-scenario-11-multi-tenant-shared-spark-platform">12. Scenario 11 — Multi-Tenant Shared Spark Platform</h2>
-<p><strong>Prompt:</strong> Multiple teams submit Spark jobs to one shared cluster. One large job starves others and some tenants need sensitive-data access controls.</p>
-<h3 id="design-2">Design</h3>
-<ul>
-<li>Separate workloads by queue, pool, namespace, or cluster policy according to latency, data sensitivity, and resource profile.</li>
-<li>Apply per-tenant CPU, memory, concurrency, and cost quotas.</li>
-<li>Use fair scheduling when concurrent jobs within one Spark application need sharing; understand it does not by itself provide isolation across separate applications.</li>
-<li>Prefer ephemeral job clusters for strongly isolated workloads; shared clusters can reduce startup and idle cost but require governance.</li>
-<li>Enforce table/catalog authorization and storage-layer identity permissions; do not assume catalog controls block direct object-store access.</li>
-<li>Standardize Spark/Scala/Python/Java/connector versions, dependency packaging, event logs, metrics, and runbook conventions.</li>
-<li>Monitor queue wait, executor allocation delay, per-team cost, failure rate, and starvation.</li>
-</ul>
-<h3 id="interview-trade-off">Interview trade-off</h3>
-<p>A shared cluster is operationally efficient but increases noisy-neighbor and security complexity. Job clusters give stronger isolation but add startup time and infrastructure overhead. Match the choice to service-level objectives and trust boundaries.</p>
-<hr/>
-<h2 id="13-scenario-12-schema-drift-and-malformed-records">13. Scenario 12 — Schema Drift and Malformed Records</h2>
-<p><strong>Prompt:</strong> An upstream JSON producer adds fields, changes <code>amount</code> from string to number, and occasionally sends malformed records. The pipeline currently fails or silently creates NULLs.</p>
-<h3 id="strategy">Strategy</h3>
-<ol>
-<li>Preserve original payloads in a raw/bronze location for reprocessing.</li>
-<li>Use an explicit expected schema and a schema version/compatibility policy.</li>
-<li>Parse with a clear corrupt-record policy; route malformed data and schema violations into quarantine with error metadata.</li>
-<li>Distinguish harmless additive optional fields from breaking type/meaning changes.</li>
-<li>Validate mandatory fields, keys, enum values, timestamp parse rate, and decimal precision.</li>
-<li>Alert when quarantine count/rate exceeds the accepted threshold; do not silently discard malformed data.</li>
-<li>Coordinate producer and consumer rollout; test old and new schema versions before deployment.</li>
-</ol>
-<p>A type-compatible schema change can still be semantically breaking. For example, an amount changing from dollars to cents remains a numeric type but changes every business metric.</p>
-<hr/>
-<h2 id="14-senior-interview-follow-up-questions">14. Senior Interview Follow-up Questions</h2>
-<p>For each case, be ready to answer:</p>
-<ul>
-<li>What assumptions did you make, and which metric would you collect first to validate them?</li>
-<li>What is the data grain and business key?</li>
-<li>How do you handle duplicates, NULLs, updates, deletes, and out-of-order records?</li>
-<li>What is the maximum recovery/replay window, and does source retention cover it?</li>
-<li>Which operation causes the largest shuffle? How would you prove it?</li>
-<li>What happens if the driver dies after the sink commits but before checkpoint commit?</li>
-<li>How does the design behave when one key has 20% of all records?</li>
-<li>What happens when one source sends no data, too much data, or a breaking schema change?</li>
-<li>How do you backfill safely while the pipeline continues to run?</li>
-<li>What is the biggest cost driver and how do you measure cost per output interval?</li>
-<li>What is the operational runbook if the query is behind by 45 minutes?</li>
-<li>When would you choose a different engine or simplify the architecture?</li>
-</ul>
-<hr/>
-<h2 id="15-common-weak-answers">15. Common Weak Answers</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Weak answer</th>
-<th>Why it is weak</th>
-<th>Senior answer should include</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>“Add more executors.”</td>
-<td>Does not identify the bottleneck</td>
-<td>Stage/task evidence, skew, source/sink, shuffle, utilization, plan</td>
-</tr>
-<tr>
-<td>“Use broadcast join.”</td>
-<td>No size/build-side or join-type reasoning</td>
-<td>Actual small-side size, driver/executor memory, plan, hint caution</td>
-</tr>
-<tr>
-<td>“Checkpoint gives exactly-once.”</td>
-<td>Checkpoint does not transact arbitrary sinks</td>
-<td>Replay source + state + sink atomicity/idempotency</td>
-</tr>
-<tr>
-<td>“Set watermark to 10 minutes.”</td>
-<td>No event-lateness distribution or business policy</td>
-<td>Late-data SLA, state size, measured lag, correction strategy</td>
-</tr>
-<tr>
-<td>“Partition by customer ID.”</td>
-<td>Often creates high-cardinality small files</td>
-<td>Query predicates, cardinality, pruning benefit, layout cost</td>
-</tr>
-<tr>
-<td>“Cache the DataFrame.”</td>
-<td>Cache consumes memory and may be evicted</td>
-<td>Reuse count, recompute cost, cache footprint, unpersist</td>
-</tr>
-<tr>
-<td>“Use Kryo to speed SQL.”</td>
-<td>Kryo does not switch all SQL internals</td>
-<td>Which serializer/path is expensive and measured evidence</td>
-</tr>
-<tr>
-<td>“Spark is real-time.”</td>
-<td>Latency depends on mode and workload</td>
-<td>Micro-batch/RTM operator constraints, p99 latency, alternatives</td>
-</tr>
-<tr>
-<td>“Just overwrite the table.”</td>
-<td>May destroy newer data or expose partial results</td>
-<td>Staging, transactions, versioning, partition ownership, validation</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Best practice:</strong> answer with the trade-off, the failure mode it addresses, the evidence you would inspect, and how you would verify correctness after the change.</p>
-<h2 id="16-scenario-13-explain-a-surprising-physical-plan-and-prove-the-fix">16. Scenario 13 — Explain a Surprising Physical Plan and Prove the Fix</h2>
-<p><strong>Prompt:</strong> A daily aggregation joins a filtered 6 GB dimension to a 900 GB fact table. The developer expected a broadcast join, but the SQL tab shows <code>SortMergeJoin</code> and two large <code>Exchange</code> operators. Runtime doubled after a new dimension attribute was added.</p>
-<h3 id="clarify-before-tuning">Clarify before tuning</h3>
-<ul>
-<li>Is 6 GB the compressed file size, estimated logical size, or the in-memory build-side size? Is it really safe to broadcast on every executor?</li>
-<li>Did the new attribute widen the rows carried through the join, or change selectivity/statistics?</li>
-<li>Are table statistics current? Is the dimension filter pushed down before the join?</li>
-<li>Did the join key distribution or number of fact partitions change?</li>
-</ul>
-<h3 id="evidence-to-collect">Evidence to collect</h3>
-<ol>
-<li>Save <code>explain("formatted")</code> output and identify scan columns, pushed filters, <code>Exchange</code>, sort, and join operators.</li>
-<li>In the Spark UI SQL tab, compare the initial and final adaptive plan. AQE may change the join after runtime statistics are available.</li>
-<li>In the Stages tab, compare shuffle bytes, spill, task duration median/p95/max, and the largest partition. A few outlier tasks suggest skew; uniformly expensive tasks suggest data volume or strategy.</li>
-<li>Compare the dimension's actual filtered size, row count, key uniqueness, and statistics with the optimizer estimate.</li>
-<li>Check whether the extra attribute is actually needed downstream. Project it only when required.</li>
-</ol>
-<h3 id="reasoned-options">Reasoned options</h3>
-<ul>
-<li>Do not force <code>broadcast()</code> based only on a compressed size. Broadcast has a driver collection and executor memory cost; choose it only when the filtered build side is small enough for the real cluster budget.</li>
-<li>Refresh table statistics and verify whether the optimizer's estimate changes.</li>
-<li>Push filters and projections before the join. If a large attribute is needed later, consider joining a narrow key set first only if the resulting logic preserves row cardinality and semantics.</li>
-<li>For large-large joins, accept sort-merge as a sensible strategy and focus on shuffle volume, partition sizing, and skew rather than treating the operator name as a failure.</li>
-</ul>
-<h3 id="strong-interview-answer">Strong interview answer</h3>
-<p>A strong answer does not say “increase shuffle partitions” or “broadcast the dimension” immediately. It names the expected and actual operators, asks whether the dimension is broadcast-safe, uses Spark UI metrics to classify the bottleneck, validates join cardinality, changes one variable, then demonstrates both runtime/cost improvement and unchanged output correctness.</p>
-</article>
-<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="12-Architecture-Design-Tradeoffs.html"><small>← Previous guide</small><strong>Spark Architecture Design and Engineering Trade-offs</strong></a><a class="next" href="14-Interview-Question-Bank.html"><small>Next guide →</small><strong>Apache Spark Interview Question Bank: Junior to Senior</strong></a></nav>
-</div></main>
+                    <p>This is illustrative: <code>stable_row_id</code> must exist and identify rows deterministically.
+                        Replication multiplies the small-side data by the salt-bucket count; choose the count based on
+                        observed skew and cost. If the small side is not small, salting can worsen the workload. Test
+                        row counts against an unsalted reference on a small dataset.</p>
+                    <hr />
+                    <h2 id="6-scenario-5-ingest-a-large-relational-table-through-jdbc">6. Scenario 5 — Ingest a Large
+                        Relational Table Through JDBC</h2>
+                    <p><strong>Prompt:</strong> Load hundreds of millions of rows from PostgreSQL/Oracle into a data
+                        lake without overwhelming the source database.</p>
+                    <h3 id="design">Design</h3>
+                    <ul>
+                        <li>Agree on a consistent source snapshot or extraction boundary (snapshot isolation, CDC
+                            position, or reliable update timestamp).</li>
+                        <li>Select a supported split column with balanced distribution and suitable
+                            numeric/date/timestamp type.</li>
+                        <li>Set <code>numPartitions</code> to a conservative concurrent-connection budget—not merely the
+                            Spark core count.</li>
+                        <li>Push source filters and project only needed columns; use a source-side query where safe.
+                        </li>
+                        <li>Avoid a single highly skewed partition range; inspect per-task row counts and elapsed time.
+                        </li>
+                        <li>Use a staging location/table and record the extraction watermark.</li>
+                    </ul>
+                    <h3 id="critical-jdbc-gotcha">Critical JDBC gotcha</h3>
+                    <p><code>lowerBound</code> and <code>upperBound</code> are used to calculate partition stride; they
+                        do <strong>not</strong> filter the source rows. Add an explicit <code>WHERE</code> predicate for
+                        a bounded extract. Too many JDBC partitions can cause connection exhaustion, lock pressure,
+                        query contention, and worse source performance.</p>
+                    <h3 id="alternatives">Alternatives</h3>
+                    <p>For very large or frequent extracts, evaluate CDC/log-based replication, source-side export to
+                        object storage, database-native unload, or a read replica. The best option depends on source
+                        load policy, latency, and operational control.</p>
+                    <hr />
+                    <h2 id="7-scenario-6-design-cdc-and-scd-type-2-dimensions">7. Scenario 6 — Design CDC and SCD Type 2
+                        Dimensions</h2>
+                    <p><strong>Prompt:</strong> A customer table emits insert, update, and delete events. The analytics
+                        team needs the current record and full historical versions.</p>
+                    <h3 id="required-event-fields">Required event fields</h3>
+                    <p>Primary key, operation (<code>I/U/D</code>), changed fields or after-image, source
+                        transaction/LSN/sequence, event or source commit time, and schema version. Preserve source
+                        ordering; processing timestamp alone is not a reliable event order.</p>
+                    <h3 id="scd-type-2-target">SCD Type 2 target</h3>
+                    <p>Typical columns: business key, descriptive attributes, <code>effective_from</code>,
+                        <code>effective_to</code>, <code>is_current</code>, source sequence, and audit columns. Define
+                        an interval convention such as <code>[effective_from, effective_to)</code> to avoid overlap
+                        ambiguity.</p>
+                    <h3 id="processing-design">Processing design</h3>
+                    <ol>
+                        <li>Land CDC records immutably and deduplicate using a source-native event identity/sequence.
+                        </li>
+                        <li>Order events by source sequence within a business key; detect gaps or out-of-order records.
+                        </li>
+                        <li>Resolve multiple changes for the same key in one micro-batch according to source ordering.
+                        </li>
+                        <li>Compare new attributes with the current row; avoid creating a new version for a no-op change
+                            if the contract says not to.</li>
+                        <li>Close the prior current row and insert a new current row in a transactional table operation
+                            or controlled staged process.</li>
+                        <li>Handle deletes explicitly (end-date current record, create a tombstone, or physically remove
+                            according to policy).</li>
+                        <li>Reconcile one-current-row-per-key, no-overlap intervals, and source-to-target counts.</li>
+                    </ol>
+                    <p>A Spark DataFrame transformation by itself cannot make a two-step update+insert atomic in a plain
+                        Parquet directory. Use a table format/database with the required transactional merge semantics
+                        or build a staged, recoverable publish protocol.</p>
+                    <hr />
+                    <h2 id="8-scenario-7-exactly-once-effects-from-kafka-to-a-database">8. Scenario 7 — Exactly-Once
+                        Effects From Kafka to a Database</h2>
+                    <p><strong>Prompt:</strong> A streaming application consumes Kafka and writes each event to an
+                        external relational database. Duplicates are unacceptable.</p>
+                    <h3 id="explain-the-failure-window">Explain the failure window</h3>
+                    <p>Suppose Spark sends a database insert for batch 42 and the database commits it. Before Spark
+                        records batch 42 as committed in its checkpoint, the driver crashes. When the query restarts, it
+                        may replay batch 42. A normal insert can duplicate records.</p>
+                    <h3 id="design-options">Design options</h3>
+                    <ul>
+                        <li><strong>Idempotent upsert:</strong> use a stable event ID as a unique constraint and upsert.
+                            Replaying the same event produces the same final database state.</li>
+                        <li><strong>Transactional batch key:</strong> write the batch's data and a batch-completion
+                            marker in one database transaction. On restart, check the marker before reapplying. This
+                            must be safe with concurrent/retried writers.</li>
+                        <li><strong>Staging + merge:</strong> write each batch to a staging table with deterministic
+                            IDs, then execute a database-native merge/transaction and mark the batch complete.</li>
+                        <li><strong>Use a transactional lakehouse sink:</strong> when consumers can read the lakehouse
+                            table and the integration supports the required semantics.</li>
+                    </ul>
+                    <h3 id="avoid">Avoid</h3>
+                    <ul>
+                        <li>Claiming exactly-once because the source is Kafka or because a checkpoint exists.</li>
+                        <li>Using <code>foreachBatch</code> without idempotency/transaction logic.</li>
+                        <li>Performing one database insert per row from a Python UDF.</li>
+                        <li>Assuming Spark's task retry protocol can roll back external commits.</li>
+                    </ul>
+                    <p>State the actual guarantee precisely: “The source is replayable; the Spark query restores offsets
+                        from a durable checkpoint; the sink enforces unique event IDs with an atomic upsert, so retries
+                        are idempotent and the final database state has one logical row per event.”</p>
+                    <hr />
+                    <h2 id="9-scenario-8-small-files-and-slow-lake-queries">9. Scenario 8 — Small Files and Slow Lake
+                        Queries</h2>
+                    <p><strong>Prompt:</strong> A table contains tens of millions of Parquet files, many only a few
+                        kilobytes, and Spark queries spend minutes planning before scanning.</p>
+                    <h3 id="root-causes">Root causes</h3>
+                    <p>Too many small upstream writes, over-partitioned output paths, frequent tiny streaming commits,
+                        too many writer tasks, or partition columns with high cardinality. The cost appears in listing,
+                        metadata, task scheduling, and file open overhead—not only in bytes scanned.</p>
+                    <h3 id="remediation">Remediation</h3>
+                    <ul>
+                        <li>Measure file count and size distribution by table partition.</li>
+                        <li>Compact small files using the table format's supported maintenance process or a controlled
+                            rewrite.</li>
+                        <li>Choose a realistic target file size based on storage, workload, and engine; do not blindly
+                            enforce one universal number.</li>
+                        <li>Reduce high-cardinality <code>partitionBy</code> columns; consider clustering/sorting only
+                            when supported and justified by query patterns.</li>
+                        <li>Control writer task count and small incremental commits; avoid <code>coalesce(1)</code> for
+                            large tables.</li>
+                        <li>Retain atomic commit semantics and avoid rewriting partitions while readers depend on an
+                            inconsistent path state.</li>
+                    </ul>
+                    <p>Monitor planning time, files scanned, scan bytes, task count, and data-skipping/pruning metrics
+                        after compaction.</p>
+                    <hr />
+                    <h2 id="10-scenario-9-unbounded-streaming-state-and-memory-growth">10. Scenario 9 — Unbounded
+                        Streaming State and Memory Growth</h2>
+                    <p><strong>Prompt:</strong> A Structured Streaming aggregate runs well for several days, then
+                        executor memory grows until the application fails.</p>
+                    <h3 id="diagnose-state-first">Diagnose state first</h3>
+                    <p>Inspect <code>stateOperators</code> in query progress: rows total/updated/removed, memory, custom
+                        state metrics, and watermark. Also check input event-time distribution and whether the watermark
+                        advances.</p>
+                    <h3 id="common-causes">Common causes</h3>
+                    <ul>
+                        <li>No watermark on a stateful operator.</li>
+                        <li>Watermark column missing, incorrectly typed, or not advancing.</li>
+                        <li>Deduplication key does not include/bind event time correctly and no
+                            <code>dropDuplicatesWithinWatermark</code> is used.</li>
+                        <li>Stream-stream join lacks watermarks or a time-range condition.</li>
+                        <li>Complete output mode intentionally retains the full aggregate result.</li>
+                        <li>Very high-cardinality grouping key or a hot key creates enormous state.</li>
+                        <li>State store reloads repeatedly due poor locality or executor churn.</li>
+                    </ul>
+                    <h3 id="fixes">Fixes</h3>
+                    <p>Define event-time and late-data requirements with the business, add supported watermark and time
+                        constraints, constrain state with timeouts/TTL where applicable, reduce cardinality, choose a
+                        state store such as RocksDB only when suitable, and budget native memory in container overhead.
+                        A larger heap does not repair logically unbounded state.</p>
+                    <hr />
+                    <h2 id="11-scenario-10-backfill-years-of-history-while-streaming-continues">11. Scenario 10 —
+                        Backfill Years of History While Streaming Continues</h2>
+                    <p><strong>Prompt:</strong> A real-time pipeline writes current transactions to a curated table. The
+                        business requests a three-year backfill and the backfill must not overwrite newer streaming
+                        data.</p>
+                    <h3 id="design-questions">Design questions</h3>
+                    <ul>
+                        <li>Is the target partitioned by event date and is the backfill limited to closed historical
+                            intervals?</li>
+                        <li>Do historical and streaming records have a source event ID and source precedence/sequence?
+                        </li>
+                        <li>Can the backfill write to a separate table/version and publish through a controlled
+                            swap/merge?</li>
+                        <li>Is there a period where both jobs write the same table partitions?</li>
+                    </ul>
+                    <h3 id="safer-patterns">Safer patterns</h3>
+                    <ol>
+                        <li>Backfill to an isolated target or staging table, validate, then publish atomically or merge
+                            into the production target with a source-sequence precedence rule.</li>
+                        <li>Backfill date/key ranges that do not overlap the active stream's write horizon, then
+                            reconcile late-arrival windows separately.</li>
+                        <li>Coordinate with the streaming job through orchestration, table transactions, and
+                            partition-level ownership; avoid concurrent non-transactional writes to the same folder.
+                        </li>
+                        <li>Record the backfill run ID, source snapshot/offset, table version, and reconciliation
+                            results.</li>
+                    </ol>
+                    <p>A blind <code>overwrite</code> of a shared output path is not a safe backfill strategy.</p>
+                    <hr />
+                    <h2 id="12-scenario-11-multi-tenant-shared-spark-platform">12. Scenario 11 — Multi-Tenant Shared
+                        Spark Platform</h2>
+                    <p><strong>Prompt:</strong> Multiple teams submit Spark jobs to one shared cluster. One large job
+                        starves others and some tenants need sensitive-data access controls.</p>
+                    <h3 id="design-2">Design</h3>
+                    <ul>
+                        <li>Separate workloads by queue, pool, namespace, or cluster policy according to latency, data
+                            sensitivity, and resource profile.</li>
+                        <li>Apply per-tenant CPU, memory, concurrency, and cost quotas.</li>
+                        <li>Use fair scheduling when concurrent jobs within one Spark application need sharing;
+                            understand it does not by itself provide isolation across separate applications.</li>
+                        <li>Prefer ephemeral job clusters for strongly isolated workloads; shared clusters can reduce
+                            startup and idle cost but require governance.</li>
+                        <li>Enforce table/catalog authorization and storage-layer identity permissions; do not assume
+                            catalog controls block direct object-store access.</li>
+                        <li>Standardize Spark/Scala/Python/Java/connector versions, dependency packaging, event logs,
+                            metrics, and runbook conventions.</li>
+                        <li>Monitor queue wait, executor allocation delay, per-team cost, failure rate, and starvation.
+                        </li>
+                    </ul>
+                    <h3 id="interview-trade-off">Interview trade-off</h3>
+                    <p>A shared cluster is operationally efficient but increases noisy-neighbor and security complexity.
+                        Job clusters give stronger isolation but add startup time and infrastructure overhead. Match the
+                        choice to service-level objectives and trust boundaries.</p>
+                    <hr />
+                    <h2 id="13-scenario-12-schema-drift-and-malformed-records">13. Scenario 12 — Schema Drift and
+                        Malformed Records</h2>
+                    <p><strong>Prompt:</strong> An upstream JSON producer adds fields, changes <code>amount</code> from
+                        string to number, and occasionally sends malformed records. The pipeline currently fails or
+                        silently creates NULLs.</p>
+                    <h3 id="strategy">Strategy</h3>
+                    <ol>
+                        <li>Preserve original payloads in a raw/bronze location for reprocessing.</li>
+                        <li>Use an explicit expected schema and a schema version/compatibility policy.</li>
+                        <li>Parse with a clear corrupt-record policy; route malformed data and schema violations into
+                            quarantine with error metadata.</li>
+                        <li>Distinguish harmless additive optional fields from breaking type/meaning changes.</li>
+                        <li>Validate mandatory fields, keys, enum values, timestamp parse rate, and decimal precision.
+                        </li>
+                        <li>Alert when quarantine count/rate exceeds the accepted threshold; do not silently discard
+                            malformed data.</li>
+                        <li>Coordinate producer and consumer rollout; test old and new schema versions before
+                            deployment.</li>
+                    </ol>
+                    <p>A type-compatible schema change can still be semantically breaking. For example, an amount
+                        changing from dollars to cents remains a numeric type but changes every business metric.</p>
+                    <hr />
+                    <h2 id="14-senior-interview-follow-up-questions">14. Senior Interview Follow-up Questions</h2>
+                    <p>For each case, be ready to answer:</p>
+                    <ul>
+                        <li>What assumptions did you make, and which metric would you collect first to validate them?
+                        </li>
+                        <li>What is the data grain and business key?</li>
+                        <li>How do you handle duplicates, NULLs, updates, deletes, and out-of-order records?</li>
+                        <li>What is the maximum recovery/replay window, and does source retention cover it?</li>
+                        <li>Which operation causes the largest shuffle? How would you prove it?</li>
+                        <li>What happens if the driver dies after the sink commits but before checkpoint commit?</li>
+                        <li>How does the design behave when one key has 20% of all records?</li>
+                        <li>What happens when one source sends no data, too much data, or a breaking schema change?</li>
+                        <li>How do you backfill safely while the pipeline continues to run?</li>
+                        <li>What is the biggest cost driver and how do you measure cost per output interval?</li>
+                        <li>What is the operational runbook if the query is behind by 45 minutes?</li>
+                        <li>When would you choose a different engine or simplify the architecture?</li>
+                    </ul>
+                    <hr />
+                    <h2 id="15-common-weak-answers">15. Common Weak Answers</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Weak answer</th>
+                                    <th>Why it is weak</th>
+                                    <th>Senior answer should include</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>“Add more executors.”</td>
+                                    <td>Does not identify the bottleneck</td>
+                                    <td>Stage/task evidence, skew, source/sink, shuffle, utilization, plan</td>
+                                </tr>
+                                <tr>
+                                    <td>“Use broadcast join.”</td>
+                                    <td>No size/build-side or join-type reasoning</td>
+                                    <td>Actual small-side size, driver/executor memory, plan, hint caution</td>
+                                </tr>
+                                <tr>
+                                    <td>“Checkpoint gives exactly-once.”</td>
+                                    <td>Checkpoint does not transact arbitrary sinks</td>
+                                    <td>Replay source + state + sink atomicity/idempotency</td>
+                                </tr>
+                                <tr>
+                                    <td>“Set watermark to 10 minutes.”</td>
+                                    <td>No event-lateness distribution or business policy</td>
+                                    <td>Late-data SLA, state size, measured lag, correction strategy</td>
+                                </tr>
+                                <tr>
+                                    <td>“Partition by customer ID.”</td>
+                                    <td>Often creates high-cardinality small files</td>
+                                    <td>Query predicates, cardinality, pruning benefit, layout cost</td>
+                                </tr>
+                                <tr>
+                                    <td>“Cache the DataFrame.”</td>
+                                    <td>Cache consumes memory and may be evicted</td>
+                                    <td>Reuse count, recompute cost, cache footprint, unpersist</td>
+                                </tr>
+                                <tr>
+                                    <td>“Use Kryo to speed SQL.”</td>
+                                    <td>Kryo does not switch all SQL internals</td>
+                                    <td>Which serializer/path is expensive and measured evidence</td>
+                                </tr>
+                                <tr>
+                                    <td>“Spark is real-time.”</td>
+                                    <td>Latency depends on mode and workload</td>
+                                    <td>Micro-batch/RTM operator constraints, p99 latency, alternatives</td>
+                                </tr>
+                                <tr>
+                                    <td>“Just overwrite the table.”</td>
+                                    <td>May destroy newer data or expose partial results</td>
+                                    <td>Staging, transactions, versioning, partition ownership, validation</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Best practice:</strong> answer with the trade-off, the failure mode it addresses, the
+                        evidence you would inspect, and how you would verify correctness after the change.</p>
+                    <h2 id="16-scenario-13-explain-a-surprising-physical-plan-and-prove-the-fix">16. Scenario 13 —
+                        Explain a Surprising Physical Plan and Prove the Fix</h2>
+                    <p><strong>Prompt:</strong> A daily aggregation joins a filtered 6 GB dimension to a 900 GB fact
+                        table. The developer expected a broadcast join, but the SQL tab shows <code>SortMergeJoin</code>
+                        and two large <code>Exchange</code> operators. Runtime doubled after a new dimension attribute
+                        was added.</p>
+                    <h3 id="clarify-before-tuning">Clarify before tuning</h3>
+                    <ul>
+                        <li>Is 6 GB the compressed file size, estimated logical size, or the in-memory build-side size?
+                            Is it really safe to broadcast on every executor?</li>
+                        <li>Did the new attribute widen the rows carried through the join, or change
+                            selectivity/statistics?</li>
+                        <li>Are table statistics current? Is the dimension filter pushed down before the join?</li>
+                        <li>Did the join key distribution or number of fact partitions change?</li>
+                    </ul>
+                    <h3 id="evidence-to-collect">Evidence to collect</h3>
+                    <ol>
+                        <li>Save <code>explain("formatted")</code> output and identify scan columns, pushed filters,
+                            <code>Exchange</code>, sort, and join operators.</li>
+                        <li>In the Spark UI SQL tab, compare the initial and final adaptive plan. AQE may change the
+                            join after runtime statistics are available.</li>
+                        <li>In the Stages tab, compare shuffle bytes, spill, task duration median/p95/max, and the
+                            largest partition. A few outlier tasks suggest skew; uniformly expensive tasks suggest data
+                            volume or strategy.</li>
+                        <li>Compare the dimension's actual filtered size, row count, key uniqueness, and statistics with
+                            the optimizer estimate.</li>
+                        <li>Check whether the extra attribute is actually needed downstream. Project it only when
+                            required.</li>
+                    </ol>
+                    <h3 id="reasoned-options">Reasoned options</h3>
+                    <ul>
+                        <li>Do not force <code>broadcast()</code> based only on a compressed size. Broadcast has a
+                            driver collection and executor memory cost; choose it only when the filtered build side is
+                            small enough for the real cluster budget.</li>
+                        <li>Refresh table statistics and verify whether the optimizer's estimate changes.</li>
+                        <li>Push filters and projections before the join. If a large attribute is needed later, consider
+                            joining a narrow key set first only if the resulting logic preserves row cardinality and
+                            semantics.</li>
+                        <li>For large-large joins, accept sort-merge as a sensible strategy and focus on shuffle volume,
+                            partition sizing, and skew rather than treating the operator name as a failure.</li>
+                    </ul>
+                    <h3 id="strong-interview-answer">Strong interview answer</h3>
+                    <p>A strong answer does not say “increase shuffle partitions” or “broadcast the dimension”
+                        immediately. It names the expected and actual operators, asks whether the dimension is
+                        broadcast-safe, uses Spark UI metrics to classify the bottleneck, validates join cardinality,
+                        changes one variable, then demonstrates both runtime/cost improvement and unchanged output
+                        correctness.</p>
+                </article>
+                <nav aria-label="Guide pagination" class="bottom-nav"><a class="prev"
+                        href="12-Architecture-Design-Tradeoffs.html"><small>← Previous guide</small><strong>Spark
+                            Architecture Design and Engineering Trade-offs</strong></a><a class="next"
+                        href="14-Interview-Question-Bank.html"><small>Next guide →</small><strong>Apache Spark Interview
+                            Question Bank: Junior to Senior</strong></a></nav>
+            </div>
+        </main>
 
-</div>
-<script defer="" src="../assets/app.js"></script>
-</body></html>
+    </div>
+    <script defer="" src="../assets/app.js"></script>
+</body>
+
+</html>

@@ -1,72 +1,148 @@
 <!doctype html>
 <!DOCTYPE html>
 
-<html data-theme="databricks" lang="en"><head>
-<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="#15243a" name="theme-color"/>
-<meta content="Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark — Apache Spark technical guide" name="description"/>
-<title>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark | Apache Spark Guides</title>
-<link href="../assets/theme.css" rel="stylesheet"/>
-</head><body>
-<header class="topbar">
-<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
-<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
-<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
-<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
-</header>
-<div class="layout">
-<aside aria-label="Guide navigation" class="sidebar">
-<div class="side-kicker">Learning path</div>
-<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
-<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a aria-current="page" class="active" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
-<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
-</aside>
-<main class="main"><div class="main-inner">
-<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
-<article class="markdown-body"><h1 id="02-spark-programming-apis-rdds-dataframes-datasets-and-pyspark">Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</h1><blockquote>
-<p><strong>Related guides:</strong> <a href="01-Core-Architecture.html">Core architecture</a>, <a href="03-Partitioning-Shuffling.html">partitioning and shuffling</a>, <a href="04-Joins.html">joins</a>, <a href="07-Spark-SQL-Catalyst-Internals.html">Catalyst internals</a>, <a href="06-Performance-Tuning.html">performance tuning</a>.</p>
-</blockquote>
-<h2 id="1-choosing-the-right-api">1. Choosing the Right API</h2>
-<p>Spark offers three related abstractions. They do not represent three independent execution engines.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Abstraction</th>
-<th>What it represents</th>
-<th>Main strengths</th>
-<th>Trade-offs / use cases</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>RDD</strong> (<em>Resilient Distributed Dataset</em>)</td>
-<td>Immutable distributed collection of JVM objects or Python objects, partitioned and processed by tasks</td>
-<td>Fine-grained control, custom transformations/partitioners, low-level APIs</td>
-<td>Less declarative; fewer SQL optimizer benefits; Python object and serialization overhead can be substantial</td>
-</tr>
-<tr>
-<td><strong>DataFrame</strong></td>
-<td>Distributed table with named columns and a schema; in Scala/Java it is <code>Dataset[Row]</code></td>
-<td>Catalyst optimization, SQL expressions, column pruning, predicate pushdown, code generation, broad connectors</td>
-<td>Preferred for most ETL, analytics, joins, and aggregations</td>
-</tr>
-<tr>
-<td><strong>Dataset[T]</strong></td>
-<td>JVM typed distributed collection with a schema-aware SQL execution plan and encoders</td>
-<td>Compile-time type safety in Scala/Java while retaining SQL optimization</td>
-<td>Available to Scala/Java, not to PySpark or PySpark users as a typed <code>Dataset[T]</code> API</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Default decision:</strong> use DataFrames and Spark SQL for almost all structured data engineering. Use RDDs when you need a low-level operation not reasonably expressible with DataFrame functions, custom partitioner behavior, or direct control over object-level processing. Use typed Datasets when Scala/Java compile-time type safety is valuable. Do not choose RDDs merely because they are older or because a task is “distributed.”</p>
-<h3 id="11-what-does-dataframe-is-a-dataset-mean">1.1 What does “DataFrame is a Dataset” mean?</h3>
-<p>In Scala, <code>DataFrame</code> is an alias for <code>Dataset[Row]</code>. A <code>Row</code> is a generic, schema-described record. A typed Dataset uses an encoder to convert between JVM objects such as case classes and Spark SQL's internal row representation. PySpark exposes DataFrames but does not expose Scala/Java's compile-time typed Dataset abstraction.</p>
-<h3 id="12-common-execution-model">1.2 Common execution model</h3>
-<p>All three APIs are lazy with respect to distributed transformations. You build a lineage or logical plan; an action or write starts execution. The scheduler still divides work into jobs, stages, and tasks. Read <a href="01-Core-Architecture.html">01-Core-Architecture.md</a> for the full lifecycle and <a href="07-Spark-SQL-Catalyst-Internals.html">07-Spark-SQL-Catalyst-Internals.md</a> for query planning.</p>
-<hr/>
-<h2 id="2-sparksession-and-a-reproducible-starting-point">2. SparkSession and a Reproducible Starting Point</h2>
-<p><code>SparkSession</code> is the normal entry point for DataFrame, SQL, catalog, and Structured Streaming work.</p>
-<pre data-language="python"><code class="language-python">from pyspark.sql import SparkSession
+<html data-theme="databricks" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#15243a" name="theme-color" />
+    <meta content="Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark — Apache Spark technical guide"
+        name="description" />
+    <title>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark | Apache Spark Guides</title>
+    <link href="../assets/theme.css" rel="stylesheet" />
+</head>
+
+<body>
+    <header class="topbar">
+        <button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+        <a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark
+                Guides<small>Engineering Field Library</small></span></a>
+        <span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+        <div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme"
+                id="theme-picker">
+                <option value="databricks">Databricks</option>
+                <option value="midnight">Midnight</option>
+                <option value="ocean">Ocean</option>
+                <option value="warm-paper">Warm Paper</option>
+            </select></div>
+    </header>
+    <div class="layout">
+        <aside aria-label="Guide navigation" class="sidebar">
+            <div class="side-kicker">Learning path</div>
+            <div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search" /></div>
+            <details class="guide-nav" open="">
+                <summary>Browse guides<span class="guide-count">15</span></summary>
+                <nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide
+                            Library</span></a><a class="" href="01-Core-Architecture.html"><span
+                            class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a
+                        aria-current="page" class="active" href="02-RDDs-DataFrames-Datasets.html"><span
+                            class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and
+                            PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span
+                            class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class=""
+                        href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics,
+                            Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span
+                            class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory,
+                            and State</span></a><a class="" href="06-Performance-Tuning.html"><span
+                            class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code
+                            Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span
+                            class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to
+                            Execution</span></a><a class="" href="08-Structured-Streaming.html"><span
+                            class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State,
+                            Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span
+                            class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data
+                            Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span
+                            class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete
+                            Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span
+                            class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete
+                            Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span
+                            class="nav-num">12</span><span>Spark Architecture Design and Engineering
+                            Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span
+                            class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer
+                            Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span
+                            class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to
+                            Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span
+                            class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav>
+            </details>
+            <div class="empty-search">No matching guides</div>
+            <div class="side-foot">15 technical guides<br />Apache Spark · Data Engineering</div>
+        </aside>
+        <main class="main">
+            <div class="main-inner">
+                <div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+                <article class="markdown-body">
+                    <h1 id="02-spark-programming-apis-rdds-dataframes-datasets-and-pyspark">Spark Programming APIs:
+                        RDDs, DataFrames, Datasets, and PySpark</h1>
+                    <blockquote>
+                        <p><strong>Related guides:</strong> <a href="01-Core-Architecture.html">Core architecture</a>,
+                            <a href="03-Partitioning-Shuffling.html">partitioning and shuffling</a>, <a
+                                href="04-Joins.html">joins</a>, <a href="07-Spark-SQL-Catalyst-Internals.html">Catalyst
+                                internals</a>, <a href="06-Performance-Tuning.html">performance tuning</a>.</p>
+                    </blockquote>
+                    <h2 id="1-choosing-the-right-api">1. Choosing the Right API</h2>
+                    <p>Spark offers three related abstractions. They do not represent three independent execution
+                        engines.</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Abstraction</th>
+                                    <th>What it represents</th>
+                                    <th>Main strengths</th>
+                                    <th>Trade-offs / use cases</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>RDD</strong> (<em>Resilient Distributed Dataset</em>)</td>
+                                    <td>Immutable distributed collection of JVM objects or Python objects, partitioned
+                                        and processed by tasks</td>
+                                    <td>Fine-grained control, custom transformations/partitioners, low-level APIs</td>
+                                    <td>Less declarative; fewer SQL optimizer benefits; Python object and serialization
+                                        overhead can be substantial</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>DataFrame</strong></td>
+                                    <td>Distributed table with named columns and a schema; in Scala/Java it is
+                                        <code>Dataset[Row]</code></td>
+                                    <td>Catalyst optimization, SQL expressions, column pruning, predicate pushdown, code
+                                        generation, broad connectors</td>
+                                    <td>Preferred for most ETL, analytics, joins, and aggregations</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Dataset[T]</strong></td>
+                                    <td>JVM typed distributed collection with a schema-aware SQL execution plan and
+                                        encoders</td>
+                                    <td>Compile-time type safety in Scala/Java while retaining SQL optimization</td>
+                                    <td>Available to Scala/Java, not to PySpark or PySpark users as a typed
+                                        <code>Dataset[T]</code> API</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Default decision:</strong> use DataFrames and Spark SQL for almost all structured data
+                        engineering. Use RDDs when you need a low-level operation not reasonably expressible with
+                        DataFrame functions, custom partitioner behavior, or direct control over object-level
+                        processing. Use typed Datasets when Scala/Java compile-time type safety is valuable. Do not
+                        choose RDDs merely because they are older or because a task is “distributed.”</p>
+                    <h3 id="11-what-does-dataframe-is-a-dataset-mean">1.1 What does “DataFrame is a Dataset” mean?</h3>
+                    <p>In Scala, <code>DataFrame</code> is an alias for <code>Dataset[Row]</code>. A <code>Row</code> is
+                        a generic, schema-described record. A typed Dataset uses an encoder to convert between JVM
+                        objects such as case classes and Spark SQL's internal row representation. PySpark exposes
+                        DataFrames but does not expose Scala/Java's compile-time typed Dataset abstraction.</p>
+                    <h3 id="12-common-execution-model">1.2 Common execution model</h3>
+                    <p>All three APIs are lazy with respect to distributed transformations. You build a lineage or
+                        logical plan; an action or write starts execution. The scheduler still divides work into jobs,
+                        stages, and tasks. Read <a href="01-Core-Architecture.html">01-Core-Architecture.md</a> for the
+                        full lifecycle and <a
+                            href="07-Spark-SQL-Catalyst-Internals.html">07-Spark-SQL-Catalyst-Internals.md</a> for query
+                        planning.</p>
+                    <hr />
+                    <h2 id="2-sparksession-and-a-reproducible-starting-point">2. SparkSession and a Reproducible
+                        Starting Point</h2>
+                    <p><code>SparkSession</code> is the normal entry point for DataFrame, SQL, catalog, and Structured
+                        Streaming work.</p>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import SparkSession
 
 spark = (
     SparkSession.builder
@@ -79,123 +155,141 @@ print("Spark version:", spark.version)
 print("Application ID:", spark.sparkContext.applicationId)
 print("Master:", spark.sparkContext.master)
 </code></pre>
-<ul>
-<li><code>getOrCreate()</code> reuses an existing session in the process where one is already active. Builder settings that must be applied before the <code>SparkContext</code> starts should be supplied at submission/startup time.</li>
-<li><code>spark.conf.set()</code> changes SQL/session configuration where that setting is modifiable at runtime. It cannot resize executors that are already running.</li>
-<li><code>spark.newSession()</code> creates a separate SQL session state while sharing the same underlying <code>SparkContext</code> and application resources.</li>
-<li>In notebooks and managed services, a session may already be created for you. Avoid stopping a shared session unless you own its lifecycle.</li>
-</ul>
-<h3 id="21-clean-shutdown">2.1 Clean shutdown</h3>
-<pre data-language="python"><code class="language-python">try:
+                    <ul>
+                        <li><code>getOrCreate()</code> reuses an existing session in the process where one is already
+                            active. Builder settings that must be applied before the <code>SparkContext</code> starts
+                            should be supplied at submission/startup time.</li>
+                        <li><code>spark.conf.set()</code> changes SQL/session configuration where that setting is
+                            modifiable at runtime. It cannot resize executors that are already running.</li>
+                        <li><code>spark.newSession()</code> creates a separate SQL session state while sharing the same
+                            underlying <code>SparkContext</code> and application resources.</li>
+                        <li>In notebooks and managed services, a session may already be created for you. Avoid stopping
+                            a shared session unless you own its lifecycle.</li>
+                    </ul>
+                    <h3 id="21-clean-shutdown">2.1 Clean shutdown</h3>
+                    <pre data-language="python"><code class="language-python">try:
     # Build transformations and write outputs here.
     pass
 finally:
     spark.stop()  # use only when this application/session owns the context
 </code></pre>
-<p>For notebook environments, do not call <code>stop()</code> at the end of every cell; the interactive environment may manage the session lifecycle.</p>
-<hr/>
-<h2 id="3-rdd-fundamentals">3. RDD Fundamentals</h2>
-<p>An RDD is a fault-tolerant, immutable, partitioned collection. Its resilience comes primarily from lineage: Spark can recompute lost partitions from their parent RDDs, subject to source availability and deterministic transformations.</p>
-<h3 id="31-creating-rdds">3.1 Creating RDDs</h3>
-<pre data-language="python"><code class="language-python">sc = spark.sparkContext
+                    <p>For notebook environments, do not call <code>stop()</code> at the end of every cell; the
+                        interactive environment may manage the session lifecycle.</p>
+                    <hr />
+                    <h2 id="3-rdd-fundamentals">3. RDD Fundamentals</h2>
+                    <p>An RDD is a fault-tolerant, immutable, partitioned collection. Its resilience comes primarily
+                        from lineage: Spark can recompute lost partitions from their parent RDDs, subject to source
+                        availability and deterministic transformations.</p>
+                    <h3 id="31-creating-rdds">3.1 Creating RDDs</h3>
+                    <pre data-language="python"><code class="language-python">sc = spark.sparkContext
 
 numbers = sc.parallelize([1, 2, 3, 4, 5, 6], numSlices=3)
 lines = sc.textFile("s3a://company-raw/logs/*.txt")
 </code></pre>
-<p><code>parallelize()</code> is useful for small examples and test values. It is usually not appropriate to load a large production dataset into a Python list on the driver and then call <code>parallelize</code>; read distributed storage directly.</p>
-<h3 id="32-transformations-and-actions">3.2 Transformations and actions</h3>
-<p><strong>Transformations</strong> return a new RDD and are lazy. <strong>Actions</strong> trigger a job and return a result to the driver or write data externally.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Transformation</th>
-<th>Meaning</th>
-<th>Example</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>map(f)</code></td>
-<td>One output per input record</td>
-<td><code>rdd.map(lambda x: x * 2)</code></td>
-</tr>
-<tr>
-<td><code>flatMap(f)</code></td>
-<td>Zero or more outputs per input</td>
-<td><code>lines.flatMap(lambda x: x.split())</code></td>
-</tr>
-<tr>
-<td><code>filter(f)</code></td>
-<td>Keep records matching a predicate</td>
-<td><code>rdd.filter(lambda x: x &gt; 0)</code></td>
-</tr>
-<tr>
-<td><code>distinct()</code></td>
-<td>Remove duplicate values; requires redistribution in general</td>
-<td><code>rdd.distinct()</code></td>
-</tr>
-<tr>
-<td><code>union(other)</code></td>
-<td>Concatenate two RDD lineages</td>
-<td><code>rdd1.union(rdd2)</code></td>
-</tr>
-<tr>
-<td><code>mapPartitions(f)</code></td>
-<td>Invoke a function once per partition</td>
-<td><code>rdd.mapPartitions(parse_partition)</code></td>
-</tr>
-<tr>
-<td><code>sortBy(f)</code></td>
-<td>Sort records by a derived key</td>
-<td><code>rdd.sortBy(lambda x: x[0])</code></td>
-</tr>
-</tbody>
-</table></div>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Meaning</th>
-<th>Example</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>count()</code></td>
-<td>Count all records</td>
-<td><code>rdd.count()</code></td>
-</tr>
-<tr>
-<td><code>first()</code> / <code>take(n)</code></td>
-<td>Return a limited result to driver</td>
-<td><code>rdd.take(10)</code></td>
-</tr>
-<tr>
-<td><code>collect()</code></td>
-<td>Bring every record to driver</td>
-<td>Avoid on large or unbounded data</td>
-</tr>
-<tr>
-<td><code>reduce(f)</code></td>
-<td>Aggregate records using an associative operation</td>
-<td><code>rdd.reduce(lambda a, b: a + b)</code></td>
-</tr>
-<tr>
-<td><code>foreach(f)</code></td>
-<td>Execute an external side effect on records</td>
-<td>Use only with carefully managed distributed clients and idempotency</td>
-</tr>
-<tr>
-<td><code>saveAsTextFile(path)</code></td>
-<td>Write text output</td>
-<td><code>rdd.saveAsTextFile(output_path)</code></td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Never use <code>collect()</code> as a general way to inspect production-scale data.</strong> It materializes the result in driver memory. Prefer <code>take(n)</code>, filtered samples, aggregate metrics, or a bounded write.</p>
-<h3 id="33-key-value-rdds">3.3 Key-value RDDs</h3>
-<p>A pair RDD contains <code>(key, value)</code> records. It exposes operations designed for distributed aggregation and joins.</p>
-<pre data-language="python"><code class="language-python">pairs = sc.parallelize([
+                    <p><code>parallelize()</code> is useful for small examples and test values. It is usually not
+                        appropriate to load a large production dataset into a Python list on the driver and then call
+                        <code>parallelize</code>; read distributed storage directly.</p>
+                    <h3 id="32-transformations-and-actions">3.2 Transformations and actions</h3>
+                    <p><strong>Transformations</strong> return a new RDD and are lazy. <strong>Actions</strong> trigger
+                        a job and return a result to the driver or write data externally.</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Transformation</th>
+                                    <th>Meaning</th>
+                                    <th>Example</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>map(f)</code></td>
+                                    <td>One output per input record</td>
+                                    <td><code>rdd.map(lambda x: x * 2)</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>flatMap(f)</code></td>
+                                    <td>Zero or more outputs per input</td>
+                                    <td><code>lines.flatMap(lambda x: x.split())</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>filter(f)</code></td>
+                                    <td>Keep records matching a predicate</td>
+                                    <td><code>rdd.filter(lambda x: x &gt; 0)</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>distinct()</code></td>
+                                    <td>Remove duplicate values; requires redistribution in general</td>
+                                    <td><code>rdd.distinct()</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>union(other)</code></td>
+                                    <td>Concatenate two RDD lineages</td>
+                                    <td><code>rdd1.union(rdd2)</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>mapPartitions(f)</code></td>
+                                    <td>Invoke a function once per partition</td>
+                                    <td><code>rdd.mapPartitions(parse_partition)</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>sortBy(f)</code></td>
+                                    <td>Sort records by a derived key</td>
+                                    <td><code>rdd.sortBy(lambda x: x[0])</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Action</th>
+                                    <th>Meaning</th>
+                                    <th>Example</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>count()</code></td>
+                                    <td>Count all records</td>
+                                    <td><code>rdd.count()</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>first()</code> / <code>take(n)</code></td>
+                                    <td>Return a limited result to driver</td>
+                                    <td><code>rdd.take(10)</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>collect()</code></td>
+                                    <td>Bring every record to driver</td>
+                                    <td>Avoid on large or unbounded data</td>
+                                </tr>
+                                <tr>
+                                    <td><code>reduce(f)</code></td>
+                                    <td>Aggregate records using an associative operation</td>
+                                    <td><code>rdd.reduce(lambda a, b: a + b)</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>foreach(f)</code></td>
+                                    <td>Execute an external side effect on records</td>
+                                    <td>Use only with carefully managed distributed clients and idempotency</td>
+                                </tr>
+                                <tr>
+                                    <td><code>saveAsTextFile(path)</code></td>
+                                    <td>Write text output</td>
+                                    <td><code>rdd.saveAsTextFile(output_path)</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Never use <code>collect()</code> as a general way to inspect production-scale
+                            data.</strong> It materializes the result in driver memory. Prefer <code>take(n)</code>,
+                        filtered samples, aggregate metrics, or a bounded write.</p>
+                    <h3 id="33-key-value-rdds">3.3 Key-value RDDs</h3>
+                    <p>A pair RDD contains <code>(key, value)</code> records. It exposes operations designed for
+                        distributed aggregation and joins.</p>
+                    <pre data-language="python"><code class="language-python">pairs = sc.parallelize([
     ("apples", 2),
     ("oranges", 5),
     ("apples", 3),
@@ -206,17 +300,25 @@ lines = sc.textFile("s3a://company-raw/logs/*.txt")
 totals = pairs.reduceByKey(lambda left, right: left + right)
 print(totals.collect())
 </code></pre>
-<p>Important pair-RDD functions:</p>
-<ul>
-<li><code>reduceByKey(func)</code>: combine values for each key using an associative and commutative reducer. Spark can perform map-side combining.</li>
-<li><code>aggregateByKey(zeroValue, seqFunc, combFunc)</code>: use one function to add a value to a per-partition accumulator and another to merge accumulators across partitions.</li>
-<li><code>combineByKey(createCombiner, mergeValue, mergeCombiners)</code>: most general primitive for custom aggregation.</li>
-<li><code>groupByKey()</code>: gathers all values for a key; usually avoid for aggregation because it moves raw values rather than reducing them early.</li>
-<li><code>join(other)</code>, <code>leftOuterJoin(other)</code>, <code>subtractByKey(other)</code>: pair-RDD joins and set-like operations; they generally involve shuffles unless partitioning can be reused.</li>
-<li><code>sortByKey()</code> and <code>partitionBy()</code>: ordering and partitioner control.</li>
-</ul>
-<h3 id="34-map-versus-flatmap-versus-mappartitions">3.4 <code>map</code> versus <code>flatMap</code> versus <code>mapPartitions</code></h3>
-<pre data-language="python"><code class="language-python">import json
+                    <p>Important pair-RDD functions:</p>
+                    <ul>
+                        <li><code>reduceByKey(func)</code>: combine values for each key using an associative and
+                            commutative reducer. Spark can perform map-side combining.</li>
+                        <li><code>aggregateByKey(zeroValue, seqFunc, combFunc)</code>: use one function to add a value
+                            to a per-partition accumulator and another to merge accumulators across partitions.</li>
+                        <li><code>combineByKey(createCombiner, mergeValue, mergeCombiners)</code>: most general
+                            primitive for custom aggregation.</li>
+                        <li><code>groupByKey()</code>: gathers all values for a key; usually avoid for aggregation
+                            because it moves raw values rather than reducing them early.</li>
+                        <li><code>join(other)</code>, <code>leftOuterJoin(other)</code>,
+                            <code>subtractByKey(other)</code>: pair-RDD joins and set-like operations; they generally
+                            involve shuffles unless partitioning can be reused.</li>
+                        <li><code>sortByKey()</code> and <code>partitionBy()</code>: ordering and partitioner control.
+                        </li>
+                    </ul>
+                    <h3 id="34-map-versus-flatmap-versus-mappartitions">3.4 <code>map</code> versus <code>flatMap</code>
+                        versus <code>mapPartitions</code></h3>
+                    <pre data-language="python"><code class="language-python">import json
 
 class JsonLineParser:
     def parse(self, line):
@@ -239,14 +341,25 @@ def parse_partition(iterator):
 
 parsed = lines.mapPartitions(parse_partition)
 </code></pre>
-<p><code>mapPartitions</code> can amortize setup work (for example, loading a model or opening a database connection) across records in a partition. It does <strong>not</strong> mean “one function call for the whole cluster.” The function runs independently on each task attempt; retries and speculation can repeat its side effects. Close external resources reliably and design writes to be idempotent.</p>
-<h3 id="35-groupbykey-versus-reducebykey">3.5 <code>groupByKey</code> versus <code>reduceByKey</code></h3>
-<p>Use <code>reduceByKey</code>/<code>aggregateByKey</code> when you need a reduction. They can combine records locally before sending data over the network. Use <code>groupByKey</code> only when the business operation genuinely requires all values for a key and the resulting group fits the memory and processing model. A hot key can still make one reduce partition huge even with combiners.</p>
-<hr/>
-<h2 id="4-dataframe-fundamentals">4. DataFrame Fundamentals</h2>
-<p>A DataFrame is a distributed collection of rows with named columns and an explicit or inferred schema. It is not a local pandas DataFrame: transformations build a Spark plan and execute across the cluster only when an action or write runs.</p>
-<h3 id="41-create-dataframes">4.1 Create DataFrames</h3>
-<pre data-language="python"><code class="language-python">from pyspark.sql import Row
+                    <p><code>mapPartitions</code> can amortize setup work (for example, loading a model or opening a
+                        database connection) across records in a partition. It does <strong>not</strong> mean “one
+                        function call for the whole cluster.” The function runs independently on each task attempt;
+                        retries and speculation can repeat its side effects. Close external resources reliably and
+                        design writes to be idempotent.</p>
+                    <h3 id="35-groupbykey-versus-reducebykey">3.5 <code>groupByKey</code> versus
+                        <code>reduceByKey</code></h3>
+                    <p>Use <code>reduceByKey</code>/<code>aggregateByKey</code> when you need a reduction. They can
+                        combine records locally before sending data over the network. Use <code>groupByKey</code> only
+                        when the business operation genuinely requires all values for a key and the resulting group fits
+                        the memory and processing model. A hot key can still make one reduce partition huge even with
+                        combiners.</p>
+                    <hr />
+                    <h2 id="4-dataframe-fundamentals">4. DataFrame Fundamentals</h2>
+                    <p>A DataFrame is a distributed collection of rows with named columns and an explicit or inferred
+                        schema. It is not a local pandas DataFrame: transformations build a Spark plan and execute
+                        across the cluster only when an action or write runs.</p>
+                    <h3 id="41-create-dataframes">4.1 Create DataFrames</h3>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import Row
 
 rows = [
     Row(customer_id=1, country="IN", amount=125.0),
@@ -265,19 +378,24 @@ schema = StructType([
     StructField("amount", DecimalType(12, 2), nullable=True),
 ])
 </code></pre>
-<p>Inferred schemas are convenient for exploration but can be ambiguous or inconsistent across files and batches. Use explicit schemas at stable ingestion boundaries, especially for streaming and long-lived pipelines.</p>
-<h3 id="42-inspect-without-collecting-everything">4.2 Inspect without collecting everything</h3>
-<pre data-language="python"><code class="language-python">df.printSchema()
+                    <p>Inferred schemas are convenient for exploration but can be ambiguous or inconsistent across files
+                        and batches. Use explicit schemas at stable ingestion boundaries, especially for streaming and
+                        long-lived pipelines.</p>
+                    <h3 id="42-inspect-without-collecting-everything">4.2 Inspect without collecting everything</h3>
+                    <pre data-language="python"><code class="language-python">df.printSchema()
 df.show(20, truncate=False)
 df.limit(20).show()
 print(df.columns)
 print(df.dtypes)
 df.explain("formatted")
 </code></pre>
-<p><code>show()</code> is an action and scans enough partitions to produce the requested rows; it is not a free metadata call. <code>explain()</code> prints plans and does not normally execute the full query.</p>
-<h3 id="43-column-expressions">4.3 Column expressions</h3>
-<p>Use <code>pyspark.sql.functions</code> and <code>Column</code> expressions rather than Python loops over rows.</p>
-<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+                    <p><code>show()</code> is an action and scans enough partitions to produce the requested rows; it is
+                        not a free metadata call. <code>explain()</code> prints plans and does not normally execute the
+                        full query.</p>
+                    <h3 id="43-column-expressions">4.3 Column expressions</h3>
+                    <p>Use <code>pyspark.sql.functions</code> and <code>Column</code> expressions rather than Python
+                        loops over rows.</p>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
 
 result = df.select(
     F.col("customer_id"),
@@ -286,12 +404,16 @@ result = df.select(
     F.current_date().alias("process_date"),
 )
 </code></pre>
-<p>A <code>Column</code> is a symbolic expression in a Spark plan, not a local Python value. <code>F.col("amount") &gt; 100</code> constructs a filter expression; it does not evaluate the predicate in Python.</p>
-<hr/>
-<h2 id="5-schemas-rows-and-data-types">5. Schemas, Rows, and Data Types</h2>
-<p>Spark SQL types include Boolean, byte/short/int/long, float/double, decimal, string, binary, date, timestamp, arrays, maps, and structs. Schemas are part of the contract between ingestion, transformations, storage, and consumers.</p>
-<h3 id="51-explicit-schema-example">5.1 Explicit schema example</h3>
-<pre data-language="python"><code class="language-python">from pyspark.sql.types import (
+                    <p>A <code>Column</code> is a symbolic expression in a Spark plan, not a local Python value.
+                        <code>F.col("amount") &gt; 100</code> constructs a filter expression; it does not evaluate the
+                        predicate in Python.</p>
+                    <hr />
+                    <h2 id="5-schemas-rows-and-data-types">5. Schemas, Rows, and Data Types</h2>
+                    <p>Spark SQL types include Boolean, byte/short/int/long, float/double, decimal, string, binary,
+                        date, timestamp, arrays, maps, and structs. Schemas are part of the contract between ingestion,
+                        transformations, storage, and consumers.</p>
+                    <h3 id="51-explicit-schema-example">5.1 Explicit schema example</h3>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql.types import (
     StructType, StructField, StringType, LongType,
     DecimalType, TimestampType, BooleanType
 )
@@ -304,34 +426,45 @@ orders_schema = StructType([
     StructField("is_refund", BooleanType(), nullable=True),
 ])
 </code></pre>
-<p>A <code>nullable=False</code> declaration is schema metadata, not a universal guarantee that every data source or transformation will reject every null at runtime. Enforce critical constraints explicitly with validation and quality checks.</p>
-<h3 id="52-row-access">5.2 Row access</h3>
-<pre data-language="python"><code class="language-python">row = df.select("customer_id", "country").first()
+                    <p>A <code>nullable=False</code> declaration is schema metadata, not a universal guarantee that
+                        every data source or transformation will reject every null at runtime. Enforce critical
+                        constraints explicitly with validation and quality checks.</p>
+                    <h3 id="52-row-access">5.2 Row access</h3>
+                    <pre data-language="python"><code class="language-python">row = df.select("customer_id", "country").first()
 if row is not None:
     print(row["customer_id"])
     print(row.country)
 </code></pre>
-<p>Rows collected to Python are local objects. Avoid converting large DataFrames to lists of <code>Row</code> objects.</p>
-<h3 id="53-type-coercion-and-decimals">5.3 Type coercion and decimals</h3>
-<ul>
-<li>Use explicit casts where the data contract requires a specific type.</li>
-<li>Prefer <code>DecimalType(precision, scale)</code> for exact decimal arithmetic such as money; floating-point types can introduce rounding artifacts.</li>
-<li>Spark 4 enables ANSI SQL behavior by default. Invalid casts and arithmetic overflow can raise errors where older releases might have returned NULL or wrapped behavior. Check <code>spark.sql.ansi.enabled</code> and migration guidance before moving jobs across major versions.</li>
-<li>Date/time parsing depends on format and session time zone. Set and document <code>spark.sql.session.timeZone</code> for pipelines with timestamp semantics.</li>
-</ul>
-<hr/>
-<h2 id="6-everyday-dataframe-transformations">6. Everyday DataFrame Transformations</h2>
-<h3 id="61-select-rename-add-and-drop-columns">6.1 Select, rename, add, and drop columns</h3>
-<pre data-language="python"><code class="language-python">clean = (
+                    <p>Rows collected to Python are local objects. Avoid converting large DataFrames to lists of
+                        <code>Row</code> objects.</p>
+                    <h3 id="53-type-coercion-and-decimals">5.3 Type coercion and decimals</h3>
+                    <ul>
+                        <li>Use explicit casts where the data contract requires a specific type.</li>
+                        <li>Prefer <code>DecimalType(precision, scale)</code> for exact decimal arithmetic such as
+                            money; floating-point types can introduce rounding artifacts.</li>
+                        <li>Spark 4 enables ANSI SQL behavior by default. Invalid casts and arithmetic overflow can
+                            raise errors where older releases might have returned NULL or wrapped behavior. Check
+                            <code>spark.sql.ansi.enabled</code> and migration guidance before moving jobs across major
+                            versions.</li>
+                        <li>Date/time parsing depends on format and session time zone. Set and document
+                            <code>spark.sql.session.timeZone</code> for pipelines with timestamp semantics.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="6-everyday-dataframe-transformations">6. Everyday DataFrame Transformations</h2>
+                    <h3 id="61-select-rename-add-and-drop-columns">6.1 Select, rename, add, and drop columns</h3>
+                    <pre data-language="python"><code class="language-python">clean = (
     df.select("order_id", "customer_id", "amount", "event_time")
       .withColumnRenamed("customer_id", "customer_key")
       .withColumn("amount_usd", F.col("amount").cast("decimal(18,2)"))
       .drop("amount")
 )
 </code></pre>
-<p><code>withColumn()</code> returns a new DataFrame; it does not mutate the original. Avoid building hundreds of deeply nested <code>withColumn()</code> calls in loops. Prefer a single <code>select()</code> with all expressions when practical, because repeated projections can create large logical plans.</p>
-<h3 id="62-filter-and-conditional-logic">6.2 Filter and conditional logic</h3>
-<pre data-language="python"><code class="language-python">filtered = df.filter(
+                    <p><code>withColumn()</code> returns a new DataFrame; it does not mutate the original. Avoid
+                        building hundreds of deeply nested <code>withColumn()</code> calls in loops. Prefer a single
+                        <code>select()</code> with all expressions when practical, because repeated projections can
+                        create large logical plans.</p>
+                    <h3 id="62-filter-and-conditional-logic">6.2 Filter and conditional logic</h3>
+                    <pre data-language="python"><code class="language-python">filtered = df.filter(
     (F.col("amount") &gt; 0) &amp;
     F.col("country").isin("IN", "US") &amp;
     F.col("order_id").isNotNull()
@@ -344,21 +477,27 @@ classified = df.withColumn(
      .otherwise("low")
 )
 </code></pre>
-<p>Use <code>&amp;</code>, <code>|</code>, and <code>~</code> for boolean combinations of Spark <code>Column</code> expressions, with parentheses around each comparison. Python <code>and</code>/<code>or</code> attempts to evaluate a <code>Column</code> locally and is invalid.</p>
-<h3 id="63-sort-and-limit">6.3 Sort and limit</h3>
-<pre data-language="python"><code class="language-python">recent = df.orderBy(F.col("event_time").desc()).limit(100)
+                    <p>Use <code>&amp;</code>, <code>|</code>, and <code>~</code> for boolean combinations of Spark
+                        <code>Column</code> expressions, with parentheses around each comparison. Python
+                        <code>and</code>/<code>or</code> attempts to evaluate a <code>Column</code> locally and is
+                        invalid.</p>
+                    <h3 id="63-sort-and-limit">6.3 Sort and limit</h3>
+                    <pre data-language="python"><code class="language-python">recent = df.orderBy(F.col("event_time").desc()).limit(100)
 </code></pre>
-<p>A global <code>orderBy()</code> can require a distributed sort and shuffle. If you only need a sorted result within each partition, use <code>sortWithinPartitions()</code>. Do not rely on output ordering unless the final query explicitly specifies it.</p>
-<h3 id="64-rename-safely-and-avoid-duplicate-names">6.4 Rename safely and avoid duplicate names</h3>
-<pre data-language="python"><code class="language-python">selected = df.select(
+                    <p>A global <code>orderBy()</code> can require a distributed sort and shuffle. If you only need a
+                        sorted result within each partition, use <code>sortWithinPartitions()</code>. Do not rely on
+                        output ordering unless the final query explicitly specifies it.</p>
+                    <h3 id="64-rename-safely-and-avoid-duplicate-names">6.4 Rename safely and avoid duplicate names</h3>
+                    <pre data-language="python"><code class="language-python">selected = df.select(
     F.col("id").alias("customer_id"),
     F.col("id").alias("source_customer_id"),
 )
 </code></pre>
-<p>Prefer explicit projections after joins and unions. Ambiguous column names can make later expressions fail or, worse, be resolved differently than intended.</p>
-<hr/>
-<h2 id="7-aggregations-and-grouping">7. Aggregations and Grouping</h2>
-<pre data-language="python"><code class="language-python">summary = (
+                    <p>Prefer explicit projections after joins and unions. Ambiguous column names can make later
+                        expressions fail or, worse, be resolved differently than intended.</p>
+                    <hr />
+                    <h2 id="7-aggregations-and-grouping">7. Aggregations and Grouping</h2>
+                    <pre data-language="python"><code class="language-python">summary = (
     df.groupBy("country")
       .agg(
           F.count("*").alias("order_count"),
@@ -369,26 +508,36 @@ classified = df.withColumn(
       )
 )
 </code></pre>
-<p>Common aggregate functions: <code>count</code>, <code>countDistinct</code>, <code>sum</code>, <code>avg</code>, <code>min</code>, <code>max</code>, <code>first</code>, <code>last</code>, <code>collect_list</code>, and <code>collect_set</code>. <code>collect_list</code>/<code>collect_set</code> can create very large per-key results; use only when bounded and necessary.</p>
-<h3 id="71-global-aggregate">7.1 Global aggregate</h3>
-<pre data-language="python"><code class="language-python">overall = df.agg(
+                    <p>Common aggregate functions: <code>count</code>, <code>countDistinct</code>, <code>sum</code>,
+                        <code>avg</code>, <code>min</code>, <code>max</code>, <code>first</code>, <code>last</code>,
+                        <code>collect_list</code>, and <code>collect_set</code>.
+                        <code>collect_list</code>/<code>collect_set</code> can create very large per-key results; use
+                        only when bounded and necessary.</p>
+                    <h3 id="71-global-aggregate">7.1 Global aggregate</h3>
+                    <pre data-language="python"><code class="language-python">overall = df.agg(
     F.count("*").alias("rows"),
     F.sum("amount").alias("total_amount"),
 )
 </code></pre>
-<h3 id="72-grouping-sets-rollup-cube">7.2 Grouping sets, rollup, cube</h3>
-<pre data-language="python"><code class="language-python">rollup_summary = (
+                    <h3 id="72-grouping-sets-rollup-cube">7.2 Grouping sets, rollup, cube</h3>
+                    <pre data-language="python"><code class="language-python">rollup_summary = (
     df.rollup("country", "channel")
       .agg(F.sum("amount").alias("sales"))
 )
 </code></pre>
-<p><code>rollup</code> computes hierarchical subtotals; <code>cube</code> computes combinations of subtotals; <code>groupingSets</code> allows explicit grouping sets in SQL. These can increase output cardinality substantially.</p>
-<h3 id="73-partial-aggregation-and-shuffles">7.3 Partial aggregation and shuffles</h3>
-<p>Most distributed aggregations require data with the same grouping key to be co-located. Spark can perform partial aggregation locally, then shuffle partial results, then finish aggregation. The exact plan depends on the operation and physical strategy. See <a href="03-Partitioning-Shuffling.html">partitioning and shuffle</a>.</p>
-<hr/>
-<h2 id="8-window-functions">8. Window Functions</h2>
-<p>Window functions calculate values across a related set of rows without collapsing the original rows, unlike <code>groupBy()</code>.</p>
-<pre data-language="python"><code class="language-python">from pyspark.sql import Window
+                    <p><code>rollup</code> computes hierarchical subtotals; <code>cube</code> computes combinations of
+                        subtotals; <code>groupingSets</code> allows explicit grouping sets in SQL. These can increase
+                        output cardinality substantially.</p>
+                    <h3 id="73-partial-aggregation-and-shuffles">7.3 Partial aggregation and shuffles</h3>
+                    <p>Most distributed aggregations require data with the same grouping key to be co-located. Spark can
+                        perform partial aggregation locally, then shuffle partial results, then finish aggregation. The
+                        exact plan depends on the operation and physical strategy. See <a
+                            href="03-Partitioning-Shuffling.html">partitioning and shuffle</a>.</p>
+                    <hr />
+                    <h2 id="8-window-functions">8. Window Functions</h2>
+                    <p>Window functions calculate values across a related set of rows without collapsing the original
+                        rows, unlike <code>groupBy()</code>.</p>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import Window
 
 by_customer = Window.partitionBy("customer_id").orderBy(F.col("event_time"))
 
@@ -400,42 +549,48 @@ with_metrics = (
       ))
 )
 </code></pre>
-<p>Common functions:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Function</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>row_number()</code></td>
-<td>Unique sequential number within the window order</td>
-</tr>
-<tr>
-<td><code>rank()</code> / <code>dense_rank()</code></td>
-<td>Ranking with gaps / without gaps for ties</td>
-</tr>
-<tr>
-<td><code>lag()</code> / <code>lead()</code></td>
-<td>Access prior / next row values</td>
-</tr>
-<tr>
-<td><code>sum()</code> / <code>avg()</code> over a window</td>
-<td>Running or moving aggregate</td>
-</tr>
-<tr>
-<td><code>first_value()</code> / <code>last_value()</code></td>
-<td>First/last value under the frame semantics</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Senior-level concerns:</strong> always define deterministic tie-breakers for <code>row_number</code>; choose <code>rowsBetween</code> vs <code>rangeBetween</code> intentionally; large or skewed window partitions can be expensive; a window with <code>partitionBy</code> and <code>orderBy</code> typically requires shuffle and sort unless compatible partitioning/order already exists.</p>
-<hr/>
-<h2 id="9-joins-unions-and-deduplication">9. Joins, Unions, and Deduplication</h2>
-<h3 id="91-join">9.1 Join</h3>
-<pre data-language="python"><code class="language-python">orders = df_orders.alias("o")
+                    <p>Common functions:</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Function</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>row_number()</code></td>
+                                    <td>Unique sequential number within the window order</td>
+                                </tr>
+                                <tr>
+                                    <td><code>rank()</code> / <code>dense_rank()</code></td>
+                                    <td>Ranking with gaps / without gaps for ties</td>
+                                </tr>
+                                <tr>
+                                    <td><code>lag()</code> / <code>lead()</code></td>
+                                    <td>Access prior / next row values</td>
+                                </tr>
+                                <tr>
+                                    <td><code>sum()</code> / <code>avg()</code> over a window</td>
+                                    <td>Running or moving aggregate</td>
+                                </tr>
+                                <tr>
+                                    <td><code>first_value()</code> / <code>last_value()</code></td>
+                                    <td>First/last value under the frame semantics</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Senior-level concerns:</strong> always define deterministic tie-breakers for
+                        <code>row_number</code>; choose <code>rowsBetween</code> vs <code>rangeBetween</code>
+                        intentionally; large or skewed window partitions can be expensive; a window with
+                        <code>partitionBy</code> and <code>orderBy</code> typically requires shuffle and sort unless
+                        compatible partitioning/order already exists.</p>
+                    <hr />
+                    <h2 id="9-joins-unions-and-deduplication">9. Joins, Unions, and Deduplication</h2>
+                    <h3 id="91-join">9.1 Join</h3>
+                    <pre data-language="python"><code class="language-python">orders = df_orders.alias("o")
 customers = df_customers.alias("c")
 
 joined = (
@@ -447,16 +602,25 @@ joined = (
           )
 )
 </code></pre>
-<p>Join types: <code>inner</code>, <code>left</code>/<code>left_outer</code>, <code>right</code>/<code>right_outer</code>, <code>full</code>/<code>outer</code>, <code>left_semi</code>, and <code>left_anti</code>. Use <code>crossJoin()</code> only when a Cartesian product is intended. Understand NULL semantics, duplicates, cardinality, and physical strategies before optimizing; see <a href="04-Joins.html">04-Joins.md</a>.</p>
-<h3 id="92-union">9.2 Union</h3>
-<pre data-language="python"><code class="language-python">combined = df_a.unionByName(df_b, allowMissingColumns=True)
+                    <p>Join types: <code>inner</code>, <code>left</code>/<code>left_outer</code>,
+                        <code>right</code>/<code>right_outer</code>, <code>full</code>/<code>outer</code>,
+                        <code>left_semi</code>, and <code>left_anti</code>. Use <code>crossJoin()</code> only when a
+                        Cartesian product is intended. Understand NULL semantics, duplicates, cardinality, and physical
+                        strategies before optimizing; see <a href="04-Joins.html">04-Joins.md</a>.</p>
+                    <h3 id="92-union">9.2 Union</h3>
+                    <pre data-language="python"><code class="language-python">combined = df_a.unionByName(df_b, allowMissingColumns=True)
 </code></pre>
-<p><code>union()</code> matches columns by position; <code>unionByName()</code> matches by name. Use <code>unionByName</code> for datasets whose column order may differ. Validate types and schema drift; <code>allowMissingColumns=True</code> fills absent columns with NULL and should be part of an intentional schema-evolution policy.</p>
-<h3 id="93-deduplication">9.3 Deduplication</h3>
-<pre data-language="python"><code class="language-python">unique_events = df.dropDuplicates(["event_id"])
+                    <p><code>union()</code> matches columns by position; <code>unionByName()</code> matches by name. Use
+                        <code>unionByName</code> for datasets whose column order may differ. Validate types and schema
+                        drift; <code>allowMissingColumns=True</code> fills absent columns with NULL and should be part
+                        of an intentional schema-evolution policy.</p>
+                    <h3 id="93-deduplication">9.3 Deduplication</h3>
+                    <pre data-language="python"><code class="language-python">unique_events = df.dropDuplicates(["event_id"])
 </code></pre>
-<p>For batch data, <code>dropDuplicates</code> removes duplicate keys but does not promise which non-key values survive when duplicates differ. Define a deterministic survivor rule with a window if “latest record wins” is required:</p>
-<pre data-language="python"><code class="language-python">latest_window = Window.partitionBy("event_id").orderBy(
+                    <p>For batch data, <code>dropDuplicates</code> removes duplicate keys but does not promise which
+                        non-key values survive when duplicates differ. Define a deterministic survivor rule with a
+                        window if “latest record wins” is required:</p>
+                    <pre data-language="python"><code class="language-python">latest_window = Window.partitionBy("event_id").orderBy(
     F.col("updated_at").desc(), F.col("ingest_id").desc()
 )
 latest = (
@@ -465,18 +629,19 @@ latest = (
       .drop("rn")
 )
 </code></pre>
-<p>In streaming, deduplication is stateful; see the Structured Streaming guide for watermark and state-retention semantics.</p>
-<hr/>
-<h2 id="10-nested-and-complex-data">10. Nested and Complex Data</h2>
-<p>Nested fields appear frequently in JSON, event payloads, and semi-structured sources.</p>
-<h3 id="101-structs">10.1 Structs</h3>
-<pre data-language="python"><code class="language-python">flat = raw.select(
+                    <p>In streaming, deduplication is stateful; see the Structured Streaming guide for watermark and
+                        state-retention semantics.</p>
+                    <hr />
+                    <h2 id="10-nested-and-complex-data">10. Nested and Complex Data</h2>
+                    <p>Nested fields appear frequently in JSON, event payloads, and semi-structured sources.</p>
+                    <h3 id="101-structs">10.1 Structs</h3>
+                    <pre data-language="python"><code class="language-python">flat = raw.select(
     F.col("payload.customer.id").alias("customer_id"),
     F.col("payload.customer.country").alias("country"),
 )
 </code></pre>
-<h3 id="102-arrays-and-explode">10.2 Arrays and explode</h3>
-<pre data-language="python"><code class="language-python">items = orders.select(
+                    <h3 id="102-arrays-and-explode">10.2 Arrays and explode</h3>
+                    <pre data-language="python"><code class="language-python">items = orders.select(
     "order_id",
     F.explode("items").alias("item"),
 )
@@ -487,21 +652,30 @@ item_fields = items.select(
     F.col("item.quantity").alias("quantity"),
 )
 </code></pre>
-<p><code>explode()</code> creates one output row per array element; <code>explode_outer()</code> preserves rows with NULL/empty arrays by emitting a NULL element. Array functions include <code>transform</code>, <code>filter</code>, <code>exists</code>, <code>aggregate</code>, <code>flatten</code>, <code>array_distinct</code>, and <code>arrays_zip</code>.</p>
-<h3 id="103-maps">10.3 Maps</h3>
-<p>Use <code>map_keys</code>, <code>map_values</code>, <code>element_at</code>, <code>map_from_arrays</code>, <code>map_entries</code>, and higher-order functions when available. Avoid converting complex columns to Python objects unless there is a compelling reason.</p>
-<hr/>
-<h2 id="11-nulls-casting-and-data-quality">11. Nulls, Casting, and Data Quality</h2>
-<p>SQL uses three-valued logic: a predicate can be TRUE, FALSE, or UNKNOWN (NULL). A filter retains rows only when its predicate is TRUE.</p>
-<pre data-language="python"><code class="language-python">checked = df.select(
+                    <p><code>explode()</code> creates one output row per array element; <code>explode_outer()</code>
+                        preserves rows with NULL/empty arrays by emitting a NULL element. Array functions include
+                        <code>transform</code>, <code>filter</code>, <code>exists</code>, <code>aggregate</code>,
+                        <code>flatten</code>, <code>array_distinct</code>, and <code>arrays_zip</code>.</p>
+                    <h3 id="103-maps">10.3 Maps</h3>
+                    <p>Use <code>map_keys</code>, <code>map_values</code>, <code>element_at</code>,
+                        <code>map_from_arrays</code>, <code>map_entries</code>, and higher-order functions when
+                        available. Avoid converting complex columns to Python objects unless there is a compelling
+                        reason.</p>
+                    <hr />
+                    <h2 id="11-nulls-casting-and-data-quality">11. Nulls, Casting, and Data Quality</h2>
+                    <p>SQL uses three-valued logic: a predicate can be TRUE, FALSE, or UNKNOWN (NULL). A filter retains
+                        rows only when its predicate is TRUE.</p>
+                    <pre data-language="python"><code class="language-python">checked = df.select(
     F.col("amount").isNull().alias("amount_is_null"),
     F.coalesce(F.col("country"), F.lit("UNKNOWN")).alias("country_filled"),
     F.nanvl(F.col("metric"), F.lit(None)).alias("metric_without_nan"),
 )
 </code></pre>
-<p>Key functions: <code>isNull</code>, <code>isNotNull</code>, <code>coalesce</code>, <code>when</code>/<code>otherwise</code>, <code>nullif</code> (SQL), <code>nanvl</code>, <code>isnan</code>, and <code>eqNullSafe</code>.</p>
-<h3 id="111-validate-before-writing">11.1 Validate before writing</h3>
-<pre data-language="python"><code class="language-python">invalid = df.filter(
+                    <p>Key functions: <code>isNull</code>, <code>isNotNull</code>, <code>coalesce</code>,
+                        <code>when</code>/<code>otherwise</code>, <code>nullif</code> (SQL), <code>nanvl</code>,
+                        <code>isnan</code>, and <code>eqNullSafe</code>.</p>
+                    <h3 id="111-validate-before-writing">11.1 Validate before writing</h3>
+                    <pre data-language="python"><code class="language-python">invalid = df.filter(
     F.col("order_id").isNull() |
     (F.col("amount") &lt; 0) |
     F.col("event_time").isNull()
@@ -509,13 +683,20 @@ item_fields = items.select(
 
 valid = df.join(invalid.select("order_id").distinct(), "order_id", "left_anti")
 </code></pre>
-<p>For real pipelines, define a stable business key, handle duplicate IDs carefully, and avoid classifying a NULL amount as zero unless that is the business contract. Common quality metrics include row counts, null rates, distinct key counts, min/max event time, invalid-value counts, and reconciliation totals.</p>
-<h3 id="112-ansi-behavior-and-malformed-data">11.2 ANSI behavior and malformed data</h3>
-<p>Spark 4.0+ enables ANSI SQL mode by default. Invalid casts, numeric overflow, division by zero, and other invalid operations can fail the query rather than silently produce a permissive result. Do not disable ANSI just to hide errors without deciding the desired data-quality behavior. Use safe parsing/try-style expressions where supported by the release, or parse into a quarantine path.</p>
-<hr/>
-<h2 id="12-reading-and-writing-data">12. Reading and Writing Data</h2>
-<h3 id="121-dataframereader">12.1 DataFrameReader</h3>
-<pre data-language="python"><code class="language-python">orders = (
+                    <p>For real pipelines, define a stable business key, handle duplicate IDs carefully, and avoid
+                        classifying a NULL amount as zero unless that is the business contract. Common quality metrics
+                        include row counts, null rates, distinct key counts, min/max event time, invalid-value counts,
+                        and reconciliation totals.</p>
+                    <h3 id="112-ansi-behavior-and-malformed-data">11.2 ANSI behavior and malformed data</h3>
+                    <p>Spark 4.0+ enables ANSI SQL mode by default. Invalid casts, numeric overflow, division by zero,
+                        and other invalid operations can fail the query rather than silently produce a permissive
+                        result. Do not disable ANSI just to hide errors without deciding the desired data-quality
+                        behavior. Use safe parsing/try-style expressions where supported by the release, or parse into a
+                        quarantine path.</p>
+                    <hr />
+                    <h2 id="12-reading-and-writing-data">12. Reading and Writing Data</h2>
+                    <h3 id="121-dataframereader">12.1 DataFrameReader</h3>
+                    <pre data-language="python"><code class="language-python">orders = (
     spark.read
     .format("parquet")
     .option("mergeSchema", "false")
@@ -530,51 +711,57 @@ csv_df = (
     .csv("s3a://company-landing/orders/")
 )
 </code></pre>
-<p>Prefer Parquet or another columnar format for analytic tables. Use explicit schemas and controlled schema evolution for long-lived datasets. CSV/JSON schema inference adds cost and can produce inconsistent types.</p>
-<h3 id="122-read-options-that-matter">12.2 Read options that matter</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Option / setting</th>
-<th>Purpose</th>
-<th>Caution</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>header</code></td>
-<td>Treat first CSV line as column names</td>
-<td>Does not validate schema quality</td>
-</tr>
-<tr>
-<td><code>delimiter</code> / <code>quote</code> / <code>escape</code></td>
-<td>Control CSV parsing</td>
-<td>Match the producer's exact serialization rules</td>
-</tr>
-<tr>
-<td><code>mode=PERMISSIVE/FAILFAST/DROPMALFORMED</code></td>
-<td>Malformed record policy for supported formats</td>
-<td>Dropping malformed rows can hide data loss; capture corrupt records when appropriate</td>
-</tr>
-<tr>
-<td><code>recursiveFileLookup</code></td>
-<td>Read nested directories</td>
-<td>Changes partition discovery behavior; do not enable blindly</td>
-</tr>
-<tr>
-<td><code>basePath</code></td>
-<td>Preserve partition-column discovery when reading subpaths</td>
-<td>Ensure it points at the table root</td>
-</tr>
-<tr>
-<td><code>mergeSchema</code></td>
-<td>Merge compatible Parquet schemas</td>
-<td>Can increase metadata/read planning cost; not a substitute for a schema contract</td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="123-dataframewriter-and-write-modes">12.3 DataFrameWriter and write modes</h3>
-<pre data-language="python"><code class="language-python">(
+                    <p>Prefer Parquet or another columnar format for analytic tables. Use explicit schemas and
+                        controlled schema evolution for long-lived datasets. CSV/JSON schema inference adds cost and can
+                        produce inconsistent types.</p>
+                    <h3 id="122-read-options-that-matter">12.2 Read options that matter</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Option / setting</th>
+                                    <th>Purpose</th>
+                                    <th>Caution</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>header</code></td>
+                                    <td>Treat first CSV line as column names</td>
+                                    <td>Does not validate schema quality</td>
+                                </tr>
+                                <tr>
+                                    <td><code>delimiter</code> / <code>quote</code> / <code>escape</code></td>
+                                    <td>Control CSV parsing</td>
+                                    <td>Match the producer's exact serialization rules</td>
+                                </tr>
+                                <tr>
+                                    <td><code>mode=PERMISSIVE/FAILFAST/DROPMALFORMED</code></td>
+                                    <td>Malformed record policy for supported formats</td>
+                                    <td>Dropping malformed rows can hide data loss; capture corrupt records when
+                                        appropriate</td>
+                                </tr>
+                                <tr>
+                                    <td><code>recursiveFileLookup</code></td>
+                                    <td>Read nested directories</td>
+                                    <td>Changes partition discovery behavior; do not enable blindly</td>
+                                </tr>
+                                <tr>
+                                    <td><code>basePath</code></td>
+                                    <td>Preserve partition-column discovery when reading subpaths</td>
+                                    <td>Ensure it points at the table root</td>
+                                </tr>
+                                <tr>
+                                    <td><code>mergeSchema</code></td>
+                                    <td>Merge compatible Parquet schemas</td>
+                                    <td>Can increase metadata/read planning cost; not a substitute for a schema contract
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <h3 id="123-dataframewriter-and-write-modes">12.3 DataFrameWriter and write modes</h3>
+                    <pre data-language="python"><code class="language-python">(
     summary.write
     .mode("overwrite")
     .format("parquet")
@@ -582,13 +769,22 @@ csv_df = (
     .save("s3a://company-lake/gold/daily_summary/")
 )
 </code></pre>
-<p>Common save modes are <code>append</code>, <code>overwrite</code>, <code>error</code>/<code>errorifexists</code>, and <code>ignore</code>. They describe path/table behavior; they do not all provide transactions or safe concurrent-writer coordination.</p>
-<p><code>partitionBy()</code> creates directory partitioning for file-based output; it is not the same as <code>repartition()</code> before a write. Number and size of output files depend on upstream task partitions, writer behavior, dynamic partition distribution, and commit protocol. See the shuffle guide for small-file management.</p>
-<h3 id="124-table-writes">12.4 Table writes</h3>
-<p>For catalog-managed tables, prefer explicit table DDL/schema, controlled save modes, and a well-defined table format/catalog. Spark's built-in data-source API does not automatically provide ACID transactions for arbitrary Parquet directory writes. Delta Lake, Apache Iceberg, and Apache Hudi rely on their own Spark integrations, catalogs, and commit protocols; they are not interchangeable with a plain Parquet folder.</p>
-<hr/>
-<h2 id="13-working-with-sql-and-temporary-views">13. Working with SQL and Temporary Views</h2>
-<pre data-language="python"><code class="language-python">df.createOrReplaceTempView("orders_view")
+                    <p>Common save modes are <code>append</code>, <code>overwrite</code>,
+                        <code>error</code>/<code>errorifexists</code>, and <code>ignore</code>. They describe path/table
+                        behavior; they do not all provide transactions or safe concurrent-writer coordination.</p>
+                    <p><code>partitionBy()</code> creates directory partitioning for file-based output; it is not the
+                        same as <code>repartition()</code> before a write. Number and size of output files depend on
+                        upstream task partitions, writer behavior, dynamic partition distribution, and commit protocol.
+                        See the shuffle guide for small-file management.</p>
+                    <h3 id="124-table-writes">12.4 Table writes</h3>
+                    <p>For catalog-managed tables, prefer explicit table DDL/schema, controlled save modes, and a
+                        well-defined table format/catalog. Spark's built-in data-source API does not automatically
+                        provide ACID transactions for arbitrary Parquet directory writes. Delta Lake, Apache Iceberg,
+                        and Apache Hudi rely on their own Spark integrations, catalogs, and commit protocols; they are
+                        not interchangeable with a plain Parquet folder.</p>
+                    <hr />
+                    <h2 id="13-working-with-sql-and-temporary-views">13. Working with SQL and Temporary Views</h2>
+                    <pre data-language="python"><code class="language-python">df.createOrReplaceTempView("orders_view")
 
 result = spark.sql("""
     SELECT country, COUNT(*) AS order_count, SUM(amount) AS revenue
@@ -597,20 +793,24 @@ result = spark.sql("""
     GROUP BY country
 """)
 </code></pre>
-<ul>
-<li>A local temporary view is scoped to the session. A global temporary view is scoped to the Spark application and normally referenced through <code>global_temp.view_name</code>.</li>
-<li>Views are logical definitions; a temporary view does not necessarily materialize/cache the rows.</li>
-<li>SQL and DataFrame expressions are front ends to the same SQL engine. Use whichever produces clearer maintainable logic, then inspect the plan when performance matters.</li>
-<li>Parameterize values safely when SQL is generated dynamically; do not concatenate untrusted strings into SQL statements.</li>
-</ul>
-<hr/>
-<h2 id="14-udfs-pandas-udfs-and-python-boundaries">14. UDFs, Pandas UDFs, and Python Boundaries</h2>
-<h3 id="141-prefer-built-in-functions">14.1 Prefer built-in functions</h3>
-<pre data-language="python"><code class="language-python"># Preferred: optimizer-visible native expression
+                    <ul>
+                        <li>A local temporary view is scoped to the session. A global temporary view is scoped to the
+                            Spark application and normally referenced through <code>global_temp.view_name</code>.</li>
+                        <li>Views are logical definitions; a temporary view does not necessarily materialize/cache the
+                            rows.</li>
+                        <li>SQL and DataFrame expressions are front ends to the same SQL engine. Use whichever produces
+                            clearer maintainable logic, then inspect the plan when performance matters.</li>
+                        <li>Parameterize values safely when SQL is generated dynamically; do not concatenate untrusted
+                            strings into SQL statements.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="14-udfs-pandas-udfs-and-python-boundaries">14. UDFs, Pandas UDFs, and Python Boundaries</h2>
+                    <h3 id="141-prefer-built-in-functions">14.1 Prefer built-in functions</h3>
+                    <pre data-language="python"><code class="language-python"># Preferred: optimizer-visible native expression
 normalized = df.withColumn("email_norm", F.lower(F.trim("email")))
 </code></pre>
-<h3 id="142-scalar-python-udf">14.2 Scalar Python UDF</h3>
-<pre data-language="python"><code class="language-python">from pyspark.sql.functions import udf
+                    <h3 id="142-scalar-python-udf">14.2 Scalar Python UDF</h3>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql.functions import udf
 from pyspark.sql.types import StringType
 
 def normalize_code(value):
@@ -621,9 +821,11 @@ def normalize_code(value):
 normalize_code_udf = udf(normalize_code, StringType())
 result = df.withColumn("code_norm", normalize_code_udf("code"))
 </code></pre>
-<p>A regular Python UDF introduces a JVM↔Python boundary and row-oriented serialization/execution overhead. Catalyst cannot reason through arbitrary Python function internals, so predicate/column optimization may be constrained.</p>
-<h3 id="143-pandas-udf">14.3 Pandas UDF</h3>
-<pre data-language="python"><code class="language-python">import pandas as pd
+                    <p>A regular Python UDF introduces a JVM↔Python boundary and row-oriented serialization/execution
+                        overhead. Catalyst cannot reason through arbitrary Python function internals, so
+                        predicate/column optimization may be constrained.</p>
+                    <h3 id="143-pandas-udf">14.3 Pandas UDF</h3>
+                    <pre data-language="python"><code class="language-python">import pandas as pd
 from pyspark.sql.functions import pandas_udf
 from pyspark.sql.types import DoubleType
 
@@ -631,19 +833,24 @@ from pyspark.sql.types import DoubleType
 def normalize_amount(values: pd.Series) -&gt; pd.Series:
     return values.fillna(0.0) / 100.0
 </code></pre>
-<p>Pandas UDFs operate on batches using Apache Arrow, reducing per-row Python overhead. They still cross a language boundary, require Python worker memory, and may not beat native Spark expressions. Batch size and vectorized memory use matter.</p>
-<h3 id="144-decision-rule">14.4 Decision rule</h3>
-<ol>
-<li>Built-in Spark SQL/DataFrame function.</li>
-<li>Higher-order function or SQL expression.</li>
-<li>Pandas/Arrow UDF for vectorizable logic not expressible natively.</li>
-<li>Scalar Python UDF only when simpler alternatives are unavailable and measured cost is acceptable.</li>
-</ol>
-<p>Do not use a UDF to wrap a built-in expression. Do not access <code>spark</code>, <code>SparkSession</code>, or a DataFrame inside a UDF. UDF functions must be serializable and safe to run concurrently and again after task retries.</p>
-<hr/>
-<h2 id="15-jdbc-and-external-systems">15. JDBC and External Systems</h2>
-<h3 id="151-parallel-jdbc-read">15.1 Parallel JDBC read</h3>
-<pre data-language="python"><code class="language-python">jdbc_df = (
+                    <p>Pandas UDFs operate on batches using Apache Arrow, reducing per-row Python overhead. They still
+                        cross a language boundary, require Python worker memory, and may not beat native Spark
+                        expressions. Batch size and vectorized memory use matter.</p>
+                    <h3 id="144-decision-rule">14.4 Decision rule</h3>
+                    <ol>
+                        <li>Built-in Spark SQL/DataFrame function.</li>
+                        <li>Higher-order function or SQL expression.</li>
+                        <li>Pandas/Arrow UDF for vectorizable logic not expressible natively.</li>
+                        <li>Scalar Python UDF only when simpler alternatives are unavailable and measured cost is
+                            acceptable.</li>
+                    </ol>
+                    <p>Do not use a UDF to wrap a built-in expression. Do not access <code>spark</code>,
+                        <code>SparkSession</code>, or a DataFrame inside a UDF. UDF functions must be serializable and
+                        safe to run concurrently and again after task retries.</p>
+                    <hr />
+                    <h2 id="15-jdbc-and-external-systems">15. JDBC and External Systems</h2>
+                    <h3 id="151-parallel-jdbc-read">15.1 Parallel JDBC read</h3>
+                    <pre data-language="python"><code class="language-python">jdbc_df = (
     spark.read.format("jdbc")
     .option("url", "jdbc:postgresql://db.example:5432/sales")
     .option("dbtable", "public.orders")
@@ -657,14 +864,25 @@ def normalize_amount(values: pd.Series) -&gt; pd.Series:
     .load()
 )
 </code></pre>
-<p><code>lowerBound</code> and <code>upperBound</code> determine stride for partitioning; they <strong>do not filter</strong> rows. Add a source query or predicate for filtering. The partition column must have a supported numeric/date/timestamp type. Too many partitions can overwhelm the database with concurrent queries; coordinate <code>numPartitions</code>, database connection limits, source load, and Spark slots.</p>
-<h3 id="152-jdbc-write">15.2 JDBC write</h3>
-<p>The number of writer partitions can drive concurrent database connections. Control it intentionally; use a staging table and database-native merge/upsert transaction when the use case requires atomic replacement or deduplication. Spark's generic JDBC writer is not a distributed transaction coordinator for the target database.</p>
-<h3 id="153-secrets-and-connections">15.3 Secrets and connections</h3>
-<p>Never hard-code credentials in source control, notebooks, logs, or Spark configs visible to all users. Use a secret manager or workload identity supported by the platform. Avoid opening a new DB connection for every row; with <code>foreachPartition</code>, acquire and close one connection per partition attempt, and make writes safe under retries/speculation.</p>
-<hr/>
-<h2 id="16-partitioning-caching-and-execution-discipline">16. Partitioning, Caching, and Execution Discipline</h2>
-<pre data-language="python"><code class="language-python"># New hash partitioning by customer_id; this is a shuffle.
+                    <p><code>lowerBound</code> and <code>upperBound</code> determine stride for partitioning; they
+                        <strong>do not filter</strong> rows. Add a source query or predicate for filtering. The
+                        partition column must have a supported numeric/date/timestamp type. Too many partitions can
+                        overwhelm the database with concurrent queries; coordinate <code>numPartitions</code>, database
+                        connection limits, source load, and Spark slots.</p>
+                    <h3 id="152-jdbc-write">15.2 JDBC write</h3>
+                    <p>The number of writer partitions can drive concurrent database connections. Control it
+                        intentionally; use a staging table and database-native merge/upsert transaction when the use
+                        case requires atomic replacement or deduplication. Spark's generic JDBC writer is not a
+                        distributed transaction coordinator for the target database.</p>
+                    <h3 id="153-secrets-and-connections">15.3 Secrets and connections</h3>
+                    <p>Never hard-code credentials in source control, notebooks, logs, or Spark configs visible to all
+                        users. Use a secret manager or workload identity supported by the platform. Avoid opening a new
+                        DB connection for every row; with <code>foreachPartition</code>, acquire and close one
+                        connection per partition attempt, and make writes safe under retries/speculation.</p>
+                    <hr />
+                    <h2 id="16-partitioning-caching-and-execution-discipline">16. Partitioning, Caching, and Execution
+                        Discipline</h2>
+                    <pre data-language="python"><code class="language-python"># New hash partitioning by customer_id; this is a shuffle.
 by_customer = df.repartition(128, "customer_id")
 
 # Reduce partition count without a full shuffle; may retain imbalance.
@@ -676,19 +894,26 @@ reused.count()  # materializes cache
 # Multiple downstream actions...
 reused.unpersist()
 </code></pre>
-<p>Important differences:</p>
-<ul>
-<li><code>repartition()</code> changes partition distribution using a shuffle; by-column DataFrame repartition typically hash-partitions by the expressions.</li>
-<li><code>coalesce()</code> reduces the number of partitions without a full redistribution by default; it may create uneven partitions.</li>
-<li><code>cache()</code> is lazy; the first action materializes blocks. <code>unpersist()</code> releases cached blocks, not the source data.</li>
-<li>AQE may coalesce eligible shuffle partitions at runtime; the number configured before execution is not always the final number of tasks.</li>
-<li><code>partitionBy()</code> on write lays out output directories by column values; it is not a substitute for choosing a sensible number of writer tasks.</li>
-<li>Never assume DataFrame row order is stable without a final <code>orderBy()</code>.</li>
-</ul>
-<hr/>
-<h2 id="17-structured-streaming-api-primer">17. Structured Streaming API Primer</h2>
-<p>Structured Streaming uses a streaming DataFrame and a <code>writeStream</code> sink. Many DataFrame transformations are shared with batch; actions such as <code>collect()</code> are not used to materialize an unbounded stream.</p>
-<pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
+                    <p>Important differences:</p>
+                    <ul>
+                        <li><code>repartition()</code> changes partition distribution using a shuffle; by-column
+                            DataFrame repartition typically hash-partitions by the expressions.</li>
+                        <li><code>coalesce()</code> reduces the number of partitions without a full redistribution by
+                            default; it may create uneven partitions.</li>
+                        <li><code>cache()</code> is lazy; the first action materializes blocks. <code>unpersist()</code>
+                            releases cached blocks, not the source data.</li>
+                        <li>AQE may coalesce eligible shuffle partitions at runtime; the number configured before
+                            execution is not always the final number of tasks.</li>
+                        <li><code>partitionBy()</code> on write lays out output directories by column values; it is not
+                            a substitute for choosing a sensible number of writer tasks.</li>
+                        <li>Never assume DataFrame row order is stable without a final <code>orderBy()</code>.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="17-structured-streaming-api-primer">17. Structured Streaming API Primer</h2>
+                    <p>Structured Streaming uses a streaming DataFrame and a <code>writeStream</code> sink. Many
+                        DataFrame transformations are shared with batch; actions such as <code>collect()</code> are not
+                        used to materialize an unbounded stream.</p>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
 
 stream = (
     spark.readStream
@@ -708,11 +933,13 @@ query = (
           .start()
 )
 </code></pre>
-<p>Understand output modes, triggers, watermarks, state, replay, checkpoint compatibility, and sink guarantees before production. The full guide is <a href="08-Structured-Streaming.html">08-Structured-Streaming.md</a>.</p>
-<hr/>
-<h2 id="18-common-pyspark-patterns">18. Common PySpark Patterns</h2>
-<h3 id="181-incremental-latest-record-pipeline">18.1 Incremental latest-record pipeline</h3>
-<pre data-language="python"><code class="language-python">latest_per_key = (
+                    <p>Understand output modes, triggers, watermarks, state, replay, checkpoint compatibility, and sink
+                        guarantees before production. The full guide is <a
+                            href="08-Structured-Streaming.html">08-Structured-Streaming.md</a>.</p>
+                    <hr />
+                    <h2 id="18-common-pyspark-patterns">18. Common PySpark Patterns</h2>
+                    <h3 id="181-incremental-latest-record-pipeline">18.1 Incremental latest-record pipeline</h3>
+                    <pre data-language="python"><code class="language-python">latest_per_key = (
     raw_df
     .filter(F.col("record_id").isNotNull())
     .withColumn(
@@ -728,171 +955,193 @@ query = (
     .drop("rn")
 )
 </code></pre>
-<p>The tie-breaker must be stable and business-defined. If the ordering columns can tie, add a deterministic secondary key.</p>
-<h3 id="182-reconciliation-counts">18.2 Reconciliation counts</h3>
-<pre data-language="python"><code class="language-python">checks = df.agg(
+                    <p>The tie-breaker must be stable and business-defined. If the ordering columns can tie, add a
+                        deterministic secondary key.</p>
+                    <h3 id="182-reconciliation-counts">18.2 Reconciliation counts</h3>
+                    <pre data-language="python"><code class="language-python">checks = df.agg(
     F.count("*").alias("row_count"),
     F.countDistinct("business_key").alias("unique_keys"),
     F.sum(F.col("amount")).alias("amount_total"),
     F.sum(F.col("business_key").isNull().cast("long")).alias("null_key_rows"),
 )
 </code></pre>
-<p>For financial pipelines, reconcile using the appropriate decimal type and compare at the correct grain. For large data, avoid collecting full tables to the driver; small aggregate results are generally safe to collect.</p>
-<hr/>
-<h2 id="19-common-mistakes-and-interview-traps">19. Common Mistakes and Interview Traps</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Mistake</th>
-<th>Why it is wrong</th>
-<th>Better approach</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Using Python <code>and</code>/<code>or</code> on <code>Column</code> expressions</td>
-<td>Spark columns are symbolic expressions</td>
-<td>Use <code>&amp;</code>, `</td>
-</tr>
-<tr>
-<td>Calling <code>collect()</code> on a large DataFrame</td>
-<td>Driver OOM / network bottleneck</td>
-<td>Aggregate, sample, filter, or write distributed output</td>
-</tr>
-<tr>
-<td>Using <code>groupByKey()</code> for sum/count</td>
-<td>Shuffles raw values and can create large groups</td>
-<td><code>reduceByKey</code>, <code>aggregateByKey</code>, or DataFrame <code>groupBy().agg()</code></td>
-</tr>
-<tr>
-<td>Using UDF for <code>lower</code>, <code>trim</code>, date parsing, etc.</td>
-<td>Blocks optimizer visibility and adds serialization</td>
-<td>Use built-in functions</td>
-</tr>
-<tr>
-<td>Assuming transformations execute immediately</td>
-<td>Lazy evaluation</td>
-<td>Trigger an action/write; inspect UI and plan</td>
-</tr>
-<tr>
-<td>Assuming <code>dropDuplicates()</code> chooses latest row</td>
-<td>It does not define a deterministic survivor</td>
-<td>Use <code>row_number()</code> over deterministic ordering</td>
-</tr>
-<tr>
-<td>Assuming <code>union()</code> aligns by column name</td>
-<td>It aligns by position</td>
-<td>Use <code>unionByName()</code> and validate schema</td>
-</tr>
-<tr>
-<td>Assuming JDBC bounds are filters</td>
-<td>Bounds calculate partition stride only</td>
-<td>Add explicit source filtering</td>
-</tr>
-<tr>
-<td>Assuming <code>cache()</code> makes all data permanently resident</td>
-<td>Cache is lazy and evictable</td>
-<td>Measure reuse, choose storage level, unpersist</td>
-</tr>
-<tr>
-<td>Assuming output file count equals <code>repartition(n)</code> exactly</td>
-<td>Dynamic partition values and writer/task behavior affect file count</td>
-<td>Inspect output and tune file layout deliberately</td>
-</tr>
-<tr>
-<td>Assuming Spark SQL DataFrame is typed Dataset in Python</td>
-<td>Typed <code>Dataset[T]</code> is JVM API</td>
-<td>Use explicit DataFrame schema and validation</td>
-</tr>
-<tr>
-<td>Treating NULL as zero/empty string by default</td>
-<td>Changes business semantics</td>
-<td>Define NULL policy explicitly</td>
-</tr>
-</tbody>
-</table></div>
-<hr/>
-<h2 id="20-practical-exercises">20. Practical Exercises</h2>
-<ol>
-<li>Read a folder of CSV files with an explicit schema; count malformed records and quarantine them.</li>
-<li>Convert the valid rows to Parquet and compare scan bytes with CSV.</li>
-<li>Implement the same word-count with an RDD and a DataFrame; inspect the plans and compare code complexity.</li>
-<li>Aggregate orders by customer and month; verify decimal precision and null behavior.</li>
-<li>Use <code>row_number</code>, <code>lag</code>, and a running total over a window.</li>
-<li>Join fact and dimension data; test duplicate keys, NULL keys, missing dimensions, and join cardinality.</li>
-<li>Explode a nested array of line items and compute revenue by SKU.</li>
-<li>Read a JDBC table with parallel partitions; measure database load and confirm that bound values do not filter records.</li>
-<li>Build a streaming file-source aggregation with a watermark; restart it from its checkpoint and inspect state metrics.</li>
-<li>Replace a scalar Python UDF with built-in functions or a Pandas UDF and compare task duration and process memory.</li>
-</ol>
-<hr/>
-<h2 id="21-api-quick-reference">21. API Quick Reference</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Need</th>
-<th>DataFrame / SQL API</th>
-<th>RDD API</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Filter rows</td>
-<td><code>filter</code>, <code>where</code></td>
-<td><code>filter</code></td>
-</tr>
-<tr>
-<td>Project columns</td>
-<td><code>select</code></td>
-<td><code>map</code></td>
-</tr>
-<tr>
-<td>Add expression</td>
-<td><code>withColumn</code>, <code>select</code></td>
-<td><code>map</code></td>
-</tr>
-<tr>
-<td>Group and aggregate</td>
-<td><code>groupBy().agg()</code></td>
-<td><code>reduceByKey</code>, <code>aggregateByKey</code></td>
-</tr>
-<tr>
-<td>Join</td>
-<td><code>DataFrame.join()</code></td>
-<td>Pair-RDD <code>join()</code></td>
-</tr>
-<tr>
-<td>Remove duplicates</td>
-<td><code>dropDuplicates</code></td>
-<td><code>distinct</code></td>
-</tr>
-<tr>
-<td>Repartition</td>
-<td><code>repartition</code>, <code>coalesce</code></td>
-<td><code>repartition</code>, <code>coalesce</code>, <code>partitionBy</code></td>
-</tr>
-<tr>
-<td>Cache</td>
-<td><code>cache</code>, <code>persist</code>, <code>unpersist</code></td>
-<td><code>cache</code>, <code>persist</code>, <code>unpersist</code></td>
-</tr>
-<tr>
-<td>Write files</td>
-<td><code>DataFrameWriter</code></td>
-<td><code>saveAsTextFile</code> / output functions</td>
-</tr>
-<tr>
-<td>Query SQL</td>
-<td><code>spark.sql()</code></td>
-<td>Not applicable directly</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Interview summary:</strong> DataFrames are the default for structured workloads because Spark can optimize declarative expressions. RDDs expose lower-level distributed collection operations. Scala/Java typed Datasets add compile-time type safety; PySpark uses DataFrames. The right API is the highest-level one that expresses the problem clearly and correctly.</p>
-<h2 id="22-building-a-maintainable-pyspark-application">22. Building a Maintainable PySpark Application</h2>
-<p>A production Spark job should be a small application with clear boundaries—not a long notebook copied into a scheduled task. Keep transformations separate from input/output, configuration, and the entry point. This makes the business logic reusable in batch tests and streaming queries.</p>
-<p><strong>A practical project layout:</strong></p>
-<pre data-language="text"><code class="language-text">orders-job/
+                    <p>For financial pipelines, reconcile using the appropriate decimal type and compare at the correct
+                        grain. For large data, avoid collecting full tables to the driver; small aggregate results are
+                        generally safe to collect.</p>
+                    <hr />
+                    <h2 id="19-common-mistakes-and-interview-traps">19. Common Mistakes and Interview Traps</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Mistake</th>
+                                    <th>Why it is wrong</th>
+                                    <th>Better approach</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Using Python <code>and</code>/<code>or</code> on <code>Column</code> expressions
+                                    </td>
+                                    <td>Spark columns are symbolic expressions</td>
+                                    <td>Use <code>&amp;</code>, `</td>
+                                </tr>
+                                <tr>
+                                    <td>Calling <code>collect()</code> on a large DataFrame</td>
+                                    <td>Driver OOM / network bottleneck</td>
+                                    <td>Aggregate, sample, filter, or write distributed output</td>
+                                </tr>
+                                <tr>
+                                    <td>Using <code>groupByKey()</code> for sum/count</td>
+                                    <td>Shuffles raw values and can create large groups</td>
+                                    <td><code>reduceByKey</code>, <code>aggregateByKey</code>, or DataFrame
+                                        <code>groupBy().agg()</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Using UDF for <code>lower</code>, <code>trim</code>, date parsing, etc.</td>
+                                    <td>Blocks optimizer visibility and adds serialization</td>
+                                    <td>Use built-in functions</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming transformations execute immediately</td>
+                                    <td>Lazy evaluation</td>
+                                    <td>Trigger an action/write; inspect UI and plan</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming <code>dropDuplicates()</code> chooses latest row</td>
+                                    <td>It does not define a deterministic survivor</td>
+                                    <td>Use <code>row_number()</code> over deterministic ordering</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming <code>union()</code> aligns by column name</td>
+                                    <td>It aligns by position</td>
+                                    <td>Use <code>unionByName()</code> and validate schema</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming JDBC bounds are filters</td>
+                                    <td>Bounds calculate partition stride only</td>
+                                    <td>Add explicit source filtering</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming <code>cache()</code> makes all data permanently resident</td>
+                                    <td>Cache is lazy and evictable</td>
+                                    <td>Measure reuse, choose storage level, unpersist</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming output file count equals <code>repartition(n)</code> exactly</td>
+                                    <td>Dynamic partition values and writer/task behavior affect file count</td>
+                                    <td>Inspect output and tune file layout deliberately</td>
+                                </tr>
+                                <tr>
+                                    <td>Assuming Spark SQL DataFrame is typed Dataset in Python</td>
+                                    <td>Typed <code>Dataset[T]</code> is JVM API</td>
+                                    <td>Use explicit DataFrame schema and validation</td>
+                                </tr>
+                                <tr>
+                                    <td>Treating NULL as zero/empty string by default</td>
+                                    <td>Changes business semantics</td>
+                                    <td>Define NULL policy explicitly</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <hr />
+                    <h2 id="20-practical-exercises">20. Practical Exercises</h2>
+                    <ol>
+                        <li>Read a folder of CSV files with an explicit schema; count malformed records and quarantine
+                            them.</li>
+                        <li>Convert the valid rows to Parquet and compare scan bytes with CSV.</li>
+                        <li>Implement the same word-count with an RDD and a DataFrame; inspect the plans and compare
+                            code complexity.</li>
+                        <li>Aggregate orders by customer and month; verify decimal precision and null behavior.</li>
+                        <li>Use <code>row_number</code>, <code>lag</code>, and a running total over a window.</li>
+                        <li>Join fact and dimension data; test duplicate keys, NULL keys, missing dimensions, and join
+                            cardinality.</li>
+                        <li>Explode a nested array of line items and compute revenue by SKU.</li>
+                        <li>Read a JDBC table with parallel partitions; measure database load and confirm that bound
+                            values do not filter records.</li>
+                        <li>Build a streaming file-source aggregation with a watermark; restart it from its checkpoint
+                            and inspect state metrics.</li>
+                        <li>Replace a scalar Python UDF with built-in functions or a Pandas UDF and compare task
+                            duration and process memory.</li>
+                    </ol>
+                    <hr />
+                    <h2 id="21-api-quick-reference">21. API Quick Reference</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Need</th>
+                                    <th>DataFrame / SQL API</th>
+                                    <th>RDD API</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Filter rows</td>
+                                    <td><code>filter</code>, <code>where</code></td>
+                                    <td><code>filter</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Project columns</td>
+                                    <td><code>select</code></td>
+                                    <td><code>map</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Add expression</td>
+                                    <td><code>withColumn</code>, <code>select</code></td>
+                                    <td><code>map</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Group and aggregate</td>
+                                    <td><code>groupBy().agg()</code></td>
+                                    <td><code>reduceByKey</code>, <code>aggregateByKey</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Join</td>
+                                    <td><code>DataFrame.join()</code></td>
+                                    <td>Pair-RDD <code>join()</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Remove duplicates</td>
+                                    <td><code>dropDuplicates</code></td>
+                                    <td><code>distinct</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Repartition</td>
+                                    <td><code>repartition</code>, <code>coalesce</code></td>
+                                    <td><code>repartition</code>, <code>coalesce</code>, <code>partitionBy</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Cache</td>
+                                    <td><code>cache</code>, <code>persist</code>, <code>unpersist</code></td>
+                                    <td><code>cache</code>, <code>persist</code>, <code>unpersist</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Write files</td>
+                                    <td><code>DataFrameWriter</code></td>
+                                    <td><code>saveAsTextFile</code> / output functions</td>
+                                </tr>
+                                <tr>
+                                    <td>Query SQL</td>
+                                    <td><code>spark.sql()</code></td>
+                                    <td>Not applicable directly</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Interview summary:</strong> DataFrames are the default for structured workloads because
+                        Spark can optimize declarative expressions. RDDs expose lower-level distributed collection
+                        operations. Scala/Java typed Datasets add compile-time type safety; PySpark uses DataFrames. The
+                        right API is the highest-level one that expresses the problem clearly and correctly.</p>
+                    <h2 id="22-building-a-maintainable-pyspark-application">22. Building a Maintainable PySpark
+                        Application</h2>
+                    <p>A production Spark job should be a small application with clear boundaries—not a long notebook
+                        copied into a scheduled task. Keep transformations separate from input/output, configuration,
+                        and the entry point. This makes the business logic reusable in batch tests and streaming
+                        queries.</p>
+                    <p><strong>A practical project layout:</strong></p>
+                    <pre data-language="text"><code class="language-text">orders-job/
 ├── src/
 │   └── orders_job/
 │       ├── __init__.py
@@ -907,8 +1156,8 @@ query = (
 ├── pyproject.toml
 └── README.md
 </code></pre>
-<p><strong>Keep transformation functions deterministic and testable:</strong></p>
-<pre data-language="python"><code class="language-python">from pyspark.sql import DataFrame, functions as F
+                    <p><strong>Keep transformation functions deterministic and testable:</strong></p>
+                    <pre data-language="python"><code class="language-python">from pyspark.sql import DataFrame, functions as F
 def normalize_orders(raw: DataFrame) -&gt; DataFrame:
     """Return valid, typed orders; keep source reading and writing outside."""
     typed = raw.select(
@@ -925,9 +1174,14 @@ def normalize_orders(raw: DataFrame) -&gt; DataFrame:
         &amp; F.col("amount").isNotNull()
         &amp; (F.col("amount") &gt;= 0)
     )
-</code></pre><p class="key-point"><strong>Why use <code>try_cast</code> here?</strong> Spark 4 enables ANSI behavior by default. A normal cast can stop the job when a source value is malformed. <code>try_cast</code> returns <code>NULL</code> for an invalid value, so the validation below can send that row to quarantine instead of failing the entire job. The SQL expression form works with Spark 3.5.x and 4.x.</p>
-<p><strong>Application entry point:</strong></p>
-<pre data-language="python"><code class="language-python">import argparse
+</code></pre>
+                    <p class="key-point"><strong>Why use <code>try_cast</code> here?</strong> Spark 4 enables ANSI
+                        behavior by default. A normal cast can stop the job when a source value is malformed.
+                        <code>try_cast</code> returns <code>NULL</code> for an invalid value, so the validation below
+                        can send that row to quarantine instead of failing the entire job. The SQL expression form works
+                        with Spark 3.5.x and 4.x.</p>
+                    <p><strong>Application entry point:</strong></p>
+                    <pre data-language="python"><code class="language-python">import argparse
 import logging
 from pyspark.sql import SparkSession
 from orders_job.transforms import normalize_orders
@@ -956,19 +1210,30 @@ def main():
 if __name__ == "__main__":
     main()
 </code></pre>
-<p><strong>Practical rules:</strong></p>
-<ul>
-<li>Keep schemas explicit for production ingestion. Do not rely on CSV/JSON inference for contractual data.</li>
-<li>Pass paths, dates, business parameters, and environment-specific settings as arguments or external configuration. Keep credentials in a secret manager or workload identity—not in source code or command-line arguments.</li>
-<li>Keep DataFrame transformations free of hidden I/O and side effects. Put database calls, API calls, and file writes at explicit application boundaries.</li>
-<li>Use structured logs with a run ID, source interval, output target, and validation outcome. Log counts and aggregates; do not log sensitive row payloads.</li>
-<li>Use one well-defined owner for <code>SparkSession</code> and stop it in a <code>finally</code> block for standalone applications. Do not create a new session inside every transformation.</li>
-<li>Make retry behavior explicit. A Spark task can be retried; a driver/application can be restarted; external side effects must tolerate both.</li>
-</ul>
-<h2 id="23-testing-pyspark-applications">23. Testing PySpark Applications</h2>
-<p>The most useful test seam is a function that accepts a DataFrame and returns a DataFrame. It can be tested without a live database, Kafka broker, or production cluster. Use <code>local[2]</code> in tests to exercise more than one task, but remember that local mode does not reproduce cluster networking, executor isolation, or production storage semantics.</p>
-<p><strong>A small pytest example:</strong></p>
-<pre data-language="python"><code class="language-python">from decimal import Decimal
+                    <p><strong>Practical rules:</strong></p>
+                    <ul>
+                        <li>Keep schemas explicit for production ingestion. Do not rely on CSV/JSON inference for
+                            contractual data.</li>
+                        <li>Pass paths, dates, business parameters, and environment-specific settings as arguments or
+                            external configuration. Keep credentials in a secret manager or workload identity—not in
+                            source code or command-line arguments.</li>
+                        <li>Keep DataFrame transformations free of hidden I/O and side effects. Put database calls, API
+                            calls, and file writes at explicit application boundaries.</li>
+                        <li>Use structured logs with a run ID, source interval, output target, and validation outcome.
+                            Log counts and aggregates; do not log sensitive row payloads.</li>
+                        <li>Use one well-defined owner for <code>SparkSession</code> and stop it in a
+                            <code>finally</code> block for standalone applications. Do not create a new session inside
+                            every transformation.</li>
+                        <li>Make retry behavior explicit. A Spark task can be retried; a driver/application can be
+                            restarted; external side effects must tolerate both.</li>
+                    </ul>
+                    <h2 id="23-testing-pyspark-applications">23. Testing PySpark Applications</h2>
+                    <p>The most useful test seam is a function that accepts a DataFrame and returns a DataFrame. It can
+                        be tested without a live database, Kafka broker, or production cluster. Use
+                        <code>local[2]</code> in tests to exercise more than one task, but remember that local mode does
+                        not reproduce cluster networking, executor isolation, or production storage semantics.</p>
+                    <p><strong>A small pytest example:</strong></p>
+                    <pre data-language="python"><code class="language-python">from decimal import Decimal
 from pyspark.sql import SparkSession
 from pyspark.sql.types import StructType, StructField, StringType
 from orders_job.transforms import normalize_orders
@@ -993,8 +1258,9 @@ def test_normalize_orders_filters_bad_rows(spark: SparkSession):
     assert actual[0]["order_id"] == "o-1"
     assert actual[0]["amount"] == Decimal("12.50")
 </code></pre>
-<p>A shared pytest fixture should create one session per test session and stop it after the tests:</p>
-<pre data-language="python"><code class="language-python">import pytest
+                    <p>A shared pytest fixture should create one session per test session and stop it after the tests:
+                    </p>
+                    <pre data-language="python"><code class="language-python">import pytest
 from pyspark.sql import SparkSession
 
 
@@ -1008,50 +1274,67 @@ def spark():
     yield session
     session.stop()
 </code></pre>
-<p><strong>Test these contracts, not Spark's internal implementation:</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Test area</th>
-<th>Examples</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Schema and types</td>
-<td>Required columns, decimal precision/scale, timestamp type, nullability contract</td>
-</tr>
-<tr>
-<td>Row correctness</td>
-<td>Expected keys, values, row counts, duplicates, NULL behavior, decimal rounding</td>
-</tr>
-<tr>
-<td>Edge cases</td>
-<td>Empty input, malformed values, unexpected enum, missing dimension key, boundary dates</td>
-</tr>
-<tr>
-<td>Data quality</td>
-<td>Accepted vs. quarantined counts, null-rate thresholds, uniqueness and reconciliation checks</td>
-</tr>
-<tr>
-<td>Determinism</td>
-<td>Same input and parameters produce the same logical output; ordering is asserted only when explicitly sorted</td>
-</tr>
-<tr>
-<td>Integration</td>
-<td>Read/write actual files, permissions, partition layout, checkpoint recovery, connector behavior</td>
-</tr>
-<tr>
-<td>Idempotency</td>
-<td>Rerun the same input interval and prove that business records are not duplicated</td>
-</tr>
-</tbody>
-</table></div>
-<p>Use tiny DataFrames for unit tests and collect only those bounded test results. Use temporary directories for file-source/sink tests. Keep integration tests separate from unit tests because they are slower and exercise external boundaries. For streaming, test the same checkpoint across a stop/restart, duplicate and late events, and sink retry behavior; the streaming guide and Lab 04 provide a complete exercise.</p>
-<h2 id="24-packaging-and-submitting-a-pyspark-application">24. Packaging and Submitting a PySpark Application</h2>
-<p>A job that works in a notebook may fail when submitted to a cluster because the driver and executors do not share the notebook's local Python environment. Validate the Python interpreter, Java runtime, PySpark/Spark version, connector JARs, native libraries, and file paths on every relevant node or container.</p>
-<p><strong>A simple cluster submission pattern:</strong></p>
-<pre data-language="bash"><code class="language-bash">spark-submit \
+                    <p><strong>Test these contracts, not Spark's internal implementation:</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Test area</th>
+                                    <th>Examples</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Schema and types</td>
+                                    <td>Required columns, decimal precision/scale, timestamp type, nullability contract
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Row correctness</td>
+                                    <td>Expected keys, values, row counts, duplicates, NULL behavior, decimal rounding
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Edge cases</td>
+                                    <td>Empty input, malformed values, unexpected enum, missing dimension key, boundary
+                                        dates</td>
+                                </tr>
+                                <tr>
+                                    <td>Data quality</td>
+                                    <td>Accepted vs. quarantined counts, null-rate thresholds, uniqueness and
+                                        reconciliation checks</td>
+                                </tr>
+                                <tr>
+                                    <td>Determinism</td>
+                                    <td>Same input and parameters produce the same logical output; ordering is asserted
+                                        only when explicitly sorted</td>
+                                </tr>
+                                <tr>
+                                    <td>Integration</td>
+                                    <td>Read/write actual files, permissions, partition layout, checkpoint recovery,
+                                        connector behavior</td>
+                                </tr>
+                                <tr>
+                                    <td>Idempotency</td>
+                                    <td>Rerun the same input interval and prove that business records are not duplicated
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>Use tiny DataFrames for unit tests and collect only those bounded test results. Use temporary
+                        directories for file-source/sink tests. Keep integration tests separate from unit tests because
+                        they are slower and exercise external boundaries. For streaming, test the same checkpoint across
+                        a stop/restart, duplicate and late events, and sink retry behavior; the streaming guide and Lab
+                        04 provide a complete exercise.</p>
+                    <h2 id="24-packaging-and-submitting-a-pyspark-application">24. Packaging and Submitting a PySpark
+                        Application</h2>
+                    <p>A job that works in a notebook may fail when submitted to a cluster because the driver and
+                        executors do not share the notebook's local Python environment. Validate the Python interpreter,
+                        Java runtime, PySpark/Spark version, connector JARs, native libraries, and file paths on every
+                        relevant node or container.</p>
+                    <p><strong>A simple cluster submission pattern:</strong></p>
+                    <pre data-language="bash"><code class="language-bash">spark-submit \
   --master yarn \
   --deploy-mode cluster \
   --name orders-etl \
@@ -1060,19 +1343,41 @@ def spark():
   --input hdfs:///data/orders/dt=2026-12-01 \
   --output hdfs:///curated/orders/dt=2026-12-01
 </code></pre>
-<ul>
-<li><code>--master</code> selects the cluster manager; <code>--deploy-mode</code> determines where the driver runs. Do not hardcode either inside reusable transformation code.</li>
-<li><code>--py-files</code> distributes Python <code>.py</code>, <code>.zip</code>, or <code>.egg</code> code archives. It is not a universal dependency installer for compiled or binary packages.</li>
-<li>Package third-party dependencies using the environment/container mechanism supported by the cluster (for example, a prebuilt environment archive or cluster image). Keep native wheels and Python versions compatible across driver and executors.</li>
-<li>Supply connector JARs and their transitive dependencies through the deployment's supported package/JAR mechanism. Validate the exact Spark, Scala binary, Java, and connector compatibility.</li>
-<li>Put deployment-only settings in submission configuration or the platform's job definition. Settings that affect driver/executor startup must be set before those processes start.</li>
-<li>Treat the cluster manager as responsible for resource placement; application code should not assume a fixed number of executors or a particular hostname.</li>
-</ul>
-<p><strong>Production readiness before scheduling:</strong> verify parameter validation, schema compatibility, safe retry/write semantics, logging, secrets, dependency reproducibility, resource requests, event logs, monitoring, and a tested rollback/rerun procedure. See <a href="10-Cluster-Resource-Tuning.html">Cluster and Resource Tuning</a>, <a href="09-Fault-Tolerance.html">Fault Tolerance</a>, and <a href="11-Debugging-Monitoring.html">Debugging and Monitoring</a>.</p>
-<p><strong>Practical implementation:</strong> the <a href="../labs/index.html">executable labs</a> include a small project structure, deterministic test fixtures, runnable scripts, and expected results.</p>
-</article>
-<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="01-Core-Architecture.html"><small>← Previous guide</small><strong>Apache Spark Core Architecture</strong></a><a class="next" href="03-Partitioning-Shuffling.html"><small>Next guide →</small><strong>Spark Partitioning &amp; Shuffling</strong></a></nav>
-</div></main>
-</div>
-<script defer="" src="../assets/app.js"></script>
-</body></html>
+                    <ul>
+                        <li><code>--master</code> selects the cluster manager; <code>--deploy-mode</code> determines
+                            where the driver runs. Do not hardcode either inside reusable transformation code.</li>
+                        <li><code>--py-files</code> distributes Python <code>.py</code>, <code>.zip</code>, or
+                            <code>.egg</code> code archives. It is not a universal dependency installer for compiled or
+                            binary packages.</li>
+                        <li>Package third-party dependencies using the environment/container mechanism supported by the
+                            cluster (for example, a prebuilt environment archive or cluster image). Keep native wheels
+                            and Python versions compatible across driver and executors.</li>
+                        <li>Supply connector JARs and their transitive dependencies through the deployment's supported
+                            package/JAR mechanism. Validate the exact Spark, Scala binary, Java, and connector
+                            compatibility.</li>
+                        <li>Put deployment-only settings in submission configuration or the platform's job definition.
+                            Settings that affect driver/executor startup must be set before those processes start.</li>
+                        <li>Treat the cluster manager as responsible for resource placement; application code should not
+                            assume a fixed number of executors or a particular hostname.</li>
+                    </ul>
+                    <p><strong>Production readiness before scheduling:</strong> verify parameter validation, schema
+                        compatibility, safe retry/write semantics, logging, secrets, dependency reproducibility,
+                        resource requests, event logs, monitoring, and a tested rollback/rerun procedure. See <a
+                            href="10-Cluster-Resource-Tuning.html">Cluster and Resource Tuning</a>, <a
+                            href="09-Fault-Tolerance.html">Fault Tolerance</a>, and <a
+                            href="11-Debugging-Monitoring.html">Debugging and Monitoring</a>.</p>
+                    <p><strong>Practical implementation:</strong> the <a href="../labs/index.html">executable labs</a>
+                        include a small project structure, deterministic test fixtures, runnable scripts, and expected
+                        results.</p>
+                </article>
+                <nav aria-label="Guide pagination" class="bottom-nav"><a class="prev"
+                        href="01-Core-Architecture.html"><small>← Previous guide</small><strong>Apache Spark Core
+                            Architecture</strong></a><a class="next" href="03-Partitioning-Shuffling.html"><small>Next
+                            guide →</small><strong>Spark Partitioning &amp; Shuffling</strong></a></nav>
+            </div>
+        </main>
+    </div>
+    <script defer="" src="../assets/app.js"></script>
+</body>
+
+</html>

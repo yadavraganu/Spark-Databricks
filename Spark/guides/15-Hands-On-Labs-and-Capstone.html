@@ -1,134 +1,256 @@
 <!doctype html>
 <!DOCTYPE html>
 
-<html data-theme="databricks" lang="en"><head>
-<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="#15243a" name="theme-color"/>
-<meta content="Apache Spark Hands-on Labs and Capstone — Apache Spark technical guide" name="description"/>
-<title>Apache Spark Hands-on Labs and Capstone | Apache Spark Guides</title>
-<link href="../assets/theme.css" rel="stylesheet"/>
-</head><body>
-<header class="topbar">
-<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
-<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
-<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
-<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
-</header>
-<div class="layout">
-<aside aria-label="Guide navigation" class="sidebar">
-<div class="side-kicker">Learning path</div>
-<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
-<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a aria-current="page" class="active" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
-<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
-</aside>
-<main class="main"><div class="main-inner">
-<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
-<article class="markdown-body"><h1 id="15-apache-spark-hands-on-labs-and-capstone">Apache Spark Hands-on Labs and Capstone</h1><h2 id="how-to-run-the-core-labs">How to Run the Core Labs</h2>
-<ol>
-<li>Install a supported Java runtime and create a virtual environment with Python 3.11 or newer.</li>
-<li>Install the lab dependencies from <code>labs/requirements.txt</code>.</li>
-<li>Run one lab from its own directory and follow its README. The local examples use <code>local[2]</code> or <code>local[*]</code>; this is for reproducibility, not a production sizing recommendation.</li>
-<li>Run the lab tests with <code>pytest</code>. For any performance comparison, record the Spark version, data volume, cluster shape, configuration, output checksum/count, and before/after metrics.</li>
-</ol>
-<p>The lab portal and project code are in <a href="../labs/index.html"><code>labs/README.md</code></a>. The five core labs are:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th style="text-align:right">Lab</th>
-<th>Engineering outcome</th>
-<th>Core evidence</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:right">01 — Production-style batch ETL</td>
-<td>Explicit schema, typed transformations, malformed-row quarantine, Parquet output</td>
-<td>Unit tests, row/schema checks, accepted/rejected counts</td>
-</tr>
-<tr>
-<td style="text-align:right">02 — Join and performance investigation</td>
-<td>Compare broadcast and shuffle joins; create a skewed key distribution</td>
-<td>Physical plans, task distribution, cardinality checks</td>
-</tr>
-<tr>
-<td style="text-align:right">03 — Reliable and idempotent batch publish</td>
-<td>Re-run a deterministic interval without duplicate business rows</td>
-<td>Repeat-run test and explicit output publication boundary</td>
-</tr>
-<tr>
-<td style="text-align:right">04 — Structured Streaming recovery</td>
-<td>Event time, watermark, deduplication, checkpoint reuse and restart</td>
-<td>Late-event behavior, state/checkpoint observation, output checks</td>
-</tr>
-<tr>
-<td style="text-align:right">05 — Production debugging exercise</td>
-<td>Reproduce a skew-heavy workload and diagnose it with plan/UI/event-log evidence</td>
-<td>Spark UI screenshots/metrics, root-cause notes, runbook</td>
-</tr>
-</tbody>
-</table></div>
-<h2 id="core-lab-01-production-style-batch-etl">Core Lab 01 — Production-Style Batch ETL</h2>
-<p><strong>Goal:</strong> build a small but production-shaped PySpark job that reads raw orders with an explicit schema, types timestamps and decimal amounts, separates invalid records, validates the output, and writes Parquet.</p>
-<p><strong>Run:</strong> <code>cd labs/01-batch-etl</code> → <code>python run.py</code> → <code>pytest</code>.</p>
-<p><strong>Acceptance criteria:</strong> schema is explicit; no unbounded collection; malformed values are quarantined and counted; valid output has stable names/types; re-running the same input interval yields the same logical data. Be ready to explain why parsing and validation occur before publication.</p>
-<h2 id="core-lab-02-join-strategy-and-skew-investigation">Core Lab 02 — Join Strategy and Skew Investigation</h2>
-<p><strong>Goal:</strong> generate deterministic fact/dimension data with a deliberately hot key, inspect a shuffle join, compare it with a broadcast hint, and validate row cardinality.</p>
-<p><strong>Run:</strong> <code>cd labs/02-join-performance</code> → <code>python run.py</code> → <code>pytest</code>.</p>
-<p><strong>Acceptance criteria:</strong> explain which side is broadcast and why; point to <code>Exchange</code>, join, and adaptive-plan evidence; show that both strategies return the same rows; identify the hot-key distribution. Do not report a runtime win unless the test environment is controlled and the measurement is repeatable.</p>
-<h2 id="core-lab-03-reliable-batch-publication-and-reruns">Core Lab 03 — Reliable Batch Publication and Reruns</h2>
-<p><strong>Goal:</strong> process one business-date interval and safely replace that interval on a rerun. The generic Parquet demo demonstrates deterministic partition replacement; it does <strong>not</strong> claim a multi-file transactional guarantee on every filesystem or object store.</p>
-<p><strong>Run:</strong> <code>cd labs/03-reliable-batch</code> → <code>python run.py</code> twice → <code>pytest</code>.</p>
-<p><strong>Acceptance criteria:</strong> the second run does not double the business rows; failed validation prevents publication; the business key and interval are explicit. For production transactional tables, implement the corresponding table-format merge/overwrite operation and test its own commit semantics.</p>
-<h2 id="core-lab-04-structured-streaming-event-time-watermarks-and-recovery">Core Lab 04 — Structured Streaming: Event Time, Watermarks, and Recovery</h2>
-<p><strong>Goal:</strong> run a file-source streaming query in two phases against the same checkpoint. The first phase establishes event-time progress; the second adds a deliberately late event plus newer events. The query deduplicates and performs a window aggregation into a Parquet sink.</p>
-<p><strong>Run:</strong> <code>cd labs/04-structured-streaming</code> → <code>python run_stream.py --phase 1</code> → <code>python run_stream.py --phase 2</code> → <code>pytest</code>.</p>
-<p><strong>Acceptance criteria:</strong> phase 2 reuses the phase-1 checkpoint; a replayed duplicate does not inflate the aggregate; the late event is treated according to the watermark; the sink has durable output. Explain why this lab uses a file source and why it does not establish Kafka's end-to-end delivery semantics.</p>
-<h2 id="core-lab-05-debug-a-slow-or-skewed-workload">Core Lab 05 — Debug a Slow or Skewed Workload</h2>
-<p><strong>Goal:</strong> run a deterministic skew-heavy workload with event logging enabled, inspect its formatted plan, and diagnose task imbalance using the Spark UI and saved event log.</p>
-<p><strong>Run:</strong> <code>cd labs/05-debugging</code> → <code>python run.py</code> → open the Spark UI at <code>http://localhost:4040</code> while the application is active.</p>
-<p><strong>Acceptance criteria:</strong> identify the slow stage; compare task-duration and shuffle-read distributions; distinguish skew from uniformly slow compute/I/O; record a measured fix and verify unchanged output. The lab disables automatic broadcasting and AQE for a predictable baseline; confirm that the executed plan contains <code>Exchange</code> and <code>SortMergeJoin</code>, not <code>BroadcastHashJoin</code>. Local mode is a learning tool; cluster-level CPU, network, object-store, and executor-isolation behavior must be validated in the actual target environment.</p>
-<h2 id="extension-exercises">Extension Exercises</h2>
-<p>The following topics remain useful after the five core labs. Treat them as focused extensions rather than separate projects that every candidate must complete before interviewing:</p>
-<ol>
-<li>RDD vs DataFrame word count; compare correctness, plan visibility, and API complexity.</li>
-<li>Repartition, coalesce, partitionBy, and small-file behavior on Parquet output.</li>
-<li>Memory/spill investigation with controlled partition sizes and executor layouts.</li>
-<li>Catalyst plan inspection: filter pushdown, column pruning, statistics, and AQE changes.</li>
-<li>JDBC extraction with safe concurrency and explicit filtering.</li>
-<li>CDC and SCD Type 2 with duplicate, late, and out-of-order changes.</li>
-<li>Streaming state growth, watermark stalls, and checkpoint compatibility.</li>
-<li>Spark UI, event logs, dashboard design, and incident runbooks.</li>
-</ol>
-<h2 id="senior-level-capstone-retail-data-platform">Senior-Level Capstone — Retail Data Platform</h2>
-<p><strong>Scenario:</strong> ingest orders, customers, inventory, and clickstream. The platform needs daily finance-grade reporting, near-real-time order metrics, SCD2 customer history, seven-year retention, replay/backfill, and multiple teams consuming the data.</p>
-<p><strong>Deliverables:</strong></p>
-<ol>
-<li>High-level architecture and system boundaries; explain why Spark is appropriate and where another engine/service is a better fit.</li>
-<li>Data contracts, grain, keys, schemas, and quality rules for each layer.</li>
-<li>Batch and streaming ingestion design, including offsets, watermarks, source retention, and schema evolution.</li>
-<li>Join/aggregation plan with expected shuffle, partition strategy, file layout, and table-format decision.</li>
-<li>CDC/SCD2 strategy including deletes, source ordering, duplicate delivery, and late events.</li>
-<li>Checkpoint, idempotency, transaction, backfill, and replay model with explicit failure windows.</li>
-<li>Driver/executor sizing approach with workload assumptions and measured validation—not guessed fixed sizing.</li>
-<li>Monitoring SLIs/SLOs, data freshness/completeness checks, alert rules, runbooks, and disaster-recovery plan.</li>
-<li>Security/governance model for sensitive data, workload identity, catalog permissions, and audit.</li>
-<li>A trade-off record: why Spark, why the streaming mode, why the storage/table format, and which alternatives were rejected.</li>
-</ol>
-<p><strong>Capstone rubric:</strong> correctness and recovery (25%), data model/contracts (15%), scalability/performance (15%), operations/observability (15%), security/governance (10%), cost and trade-offs (10%), clarity of communication (10%).</p>
-<h2 id="completion-checklist">Completion Checklist</h2>
-<ul>
-<li>I can build and test a DataFrame pipeline with explicit schema, data-quality checks, and safe writes.</li>
-<li>I can explain a job's execution from the driver to stages and tasks.</li>
-<li>I can diagnose a shuffle, skew, bad join, OOM, and small-file problem using evidence.</li>
-<li>I can make a batch rerun idempotent and explain the storage system's actual atomicity boundary.</li>
-<li>I can explain event time, watermark, state, checkpoint, restart, and sink guarantees.</li>
-<li>I can design CDC/SCD2 and a safe historical backfill.</li>
-<li>I can package a PySpark application, test its transformations, and reason about driver/executor dependencies.</li>
-<li>I have one end-to-end capstone architecture and at least one measured troubleshooting story to explain in a senior interview.</li>
-</ul>
-</article>
-<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="14-Interview-Question-Bank.html"><small>← Previous guide</small><strong>Apache Spark Interview Question Bank: Junior to Senior</strong></a><span></span></nav>
-</div></main>
-</div>
-<script defer="" src="../assets/app.js"></script>
-</body></html>
+<html data-theme="databricks" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#15243a" name="theme-color" />
+    <meta content="Apache Spark Hands-on Labs and Capstone — Apache Spark technical guide" name="description" />
+    <title>Apache Spark Hands-on Labs and Capstone | Apache Spark Guides</title>
+    <link href="../assets/theme.css" rel="stylesheet" />
+</head>
+
+<body>
+    <header class="topbar">
+        <button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+        <a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark
+                Guides<small>Engineering Field Library</small></span></a>
+        <span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+        <div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme"
+                id="theme-picker">
+                <option value="databricks">Databricks</option>
+                <option value="midnight">Midnight</option>
+                <option value="ocean">Ocean</option>
+                <option value="warm-paper">Warm Paper</option>
+            </select></div>
+    </header>
+    <div class="layout">
+        <aside aria-label="Guide navigation" class="sidebar">
+            <div class="side-kicker">Learning path</div>
+            <div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search" /></div>
+            <details class="guide-nav" open="">
+                <summary>Browse guides<span class="guide-count">15</span></summary>
+                <nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide
+                            Library</span></a><a class="" href="01-Core-Architecture.html"><span
+                            class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class=""
+                        href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming
+                            APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class=""
+                        href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning
+                            &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span
+                            class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and
+                            Tuning</span></a><a class="" href="05-Memory-Management.html"><span
+                            class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory,
+                            and State</span></a><a class="" href="06-Performance-Tuning.html"><span
+                            class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code
+                            Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span
+                            class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to
+                            Execution</span></a><a class="" href="08-Structured-Streaming.html"><span
+                            class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State,
+                            Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span
+                            class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data
+                            Pipelines</span></a><a class="" href="10-Cluster-Resource-Tuning.html"><span
+                            class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete
+                            Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span
+                            class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete
+                            Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span
+                            class="nav-num">12</span><span>Spark Architecture Design and Engineering
+                            Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span
+                            class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer
+                            Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span
+                            class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to
+                            Senior</span></a><a aria-current="page" class="active"
+                        href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark
+                            Hands-on Labs and Capstone</span></a></nav>
+            </details>
+            <div class="empty-search">No matching guides</div>
+            <div class="side-foot">15 technical guides<br />Apache Spark · Data Engineering</div>
+        </aside>
+        <main class="main">
+            <div class="main-inner">
+                <div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+                <article class="markdown-body">
+                    <h1 id="15-apache-spark-hands-on-labs-and-capstone">Apache Spark Hands-on Labs and Capstone</h1>
+                    <h2 id="how-to-run-the-core-labs">How to Run the Core Labs</h2>
+                    <ol>
+                        <li>Install a supported Java runtime and create a virtual environment with Python 3.11 or newer.
+                        </li>
+                        <li>Install the lab dependencies from <code>labs/requirements.txt</code>.</li>
+                        <li>Run one lab from its own directory and follow its README. The local examples use
+                            <code>local[2]</code> or <code>local[*]</code>; this is for reproducibility, not a
+                            production sizing recommendation.</li>
+                        <li>Run the lab tests with <code>pytest</code>. For any performance comparison, record the Spark
+                            version, data volume, cluster shape, configuration, output checksum/count, and before/after
+                            metrics.</li>
+                    </ol>
+                    <p>The lab portal and project code are in <a
+                            href="../labs/index.html"><code>labs/README.md</code></a>. The five core labs are:</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="text-align:right">Lab</th>
+                                    <th>Engineering outcome</th>
+                                    <th>Core evidence</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="text-align:right">01 — Production-style batch ETL</td>
+                                    <td>Explicit schema, typed transformations, malformed-row quarantine, Parquet output
+                                    </td>
+                                    <td>Unit tests, row/schema checks, accepted/rejected counts</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">02 — Join and performance investigation</td>
+                                    <td>Compare broadcast and shuffle joins; create a skewed key distribution</td>
+                                    <td>Physical plans, task distribution, cardinality checks</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">03 — Reliable and idempotent batch publish</td>
+                                    <td>Re-run a deterministic interval without duplicate business rows</td>
+                                    <td>Repeat-run test and explicit output publication boundary</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">04 — Structured Streaming recovery</td>
+                                    <td>Event time, watermark, deduplication, checkpoint reuse and restart</td>
+                                    <td>Late-event behavior, state/checkpoint observation, output checks</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align:right">05 — Production debugging exercise</td>
+                                    <td>Reproduce a skew-heavy workload and diagnose it with plan/UI/event-log evidence
+                                    </td>
+                                    <td>Spark UI screenshots/metrics, root-cause notes, runbook</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <h2 id="core-lab-01-production-style-batch-etl">Core Lab 01 — Production-Style Batch ETL</h2>
+                    <p><strong>Goal:</strong> build a small but production-shaped PySpark job that reads raw orders with
+                        an explicit schema, types timestamps and decimal amounts, separates invalid records, validates
+                        the output, and writes Parquet.</p>
+                    <p><strong>Run:</strong> <code>cd labs/01-batch-etl</code> → <code>python run.py</code> →
+                        <code>pytest</code>.</p>
+                    <p><strong>Acceptance criteria:</strong> schema is explicit; no unbounded collection; malformed
+                        values are quarantined and counted; valid output has stable names/types; re-running the same
+                        input interval yields the same logical data. Be ready to explain why parsing and validation
+                        occur before publication.</p>
+                    <h2 id="core-lab-02-join-strategy-and-skew-investigation">Core Lab 02 — Join Strategy and Skew
+                        Investigation</h2>
+                    <p><strong>Goal:</strong> generate deterministic fact/dimension data with a deliberately hot key,
+                        inspect a shuffle join, compare it with a broadcast hint, and validate row cardinality.</p>
+                    <p><strong>Run:</strong> <code>cd labs/02-join-performance</code> → <code>python run.py</code> →
+                        <code>pytest</code>.</p>
+                    <p><strong>Acceptance criteria:</strong> explain which side is broadcast and why; point to
+                        <code>Exchange</code>, join, and adaptive-plan evidence; show that both strategies return the
+                        same rows; identify the hot-key distribution. Do not report a runtime win unless the test
+                        environment is controlled and the measurement is repeatable.</p>
+                    <h2 id="core-lab-03-reliable-batch-publication-and-reruns">Core Lab 03 — Reliable Batch Publication
+                        and Reruns</h2>
+                    <p><strong>Goal:</strong> process one business-date interval and safely replace that interval on a
+                        rerun. The generic Parquet demo demonstrates deterministic partition replacement; it does
+                        <strong>not</strong> claim a multi-file transactional guarantee on every filesystem or object
+                        store.</p>
+                    <p><strong>Run:</strong> <code>cd labs/03-reliable-batch</code> → <code>python run.py</code> twice →
+                        <code>pytest</code>.</p>
+                    <p><strong>Acceptance criteria:</strong> the second run does not double the business rows; failed
+                        validation prevents publication; the business key and interval are explicit. For production
+                        transactional tables, implement the corresponding table-format merge/overwrite operation and
+                        test its own commit semantics.</p>
+                    <h2 id="core-lab-04-structured-streaming-event-time-watermarks-and-recovery">Core Lab 04 —
+                        Structured Streaming: Event Time, Watermarks, and Recovery</h2>
+                    <p><strong>Goal:</strong> run a file-source streaming query in two phases against the same
+                        checkpoint. The first phase establishes event-time progress; the second adds a deliberately late
+                        event plus newer events. The query deduplicates and performs a window aggregation into a Parquet
+                        sink.</p>
+                    <p><strong>Run:</strong> <code>cd labs/04-structured-streaming</code> →
+                        <code>python run_stream.py --phase 1</code> → <code>python run_stream.py --phase 2</code> →
+                        <code>pytest</code>.</p>
+                    <p><strong>Acceptance criteria:</strong> phase 2 reuses the phase-1 checkpoint; a replayed duplicate
+                        does not inflate the aggregate; the late event is treated according to the watermark; the sink
+                        has durable output. Explain why this lab uses a file source and why it does not establish
+                        Kafka's end-to-end delivery semantics.</p>
+                    <h2 id="core-lab-05-debug-a-slow-or-skewed-workload">Core Lab 05 — Debug a Slow or Skewed Workload
+                    </h2>
+                    <p><strong>Goal:</strong> run a deterministic skew-heavy workload with event logging enabled,
+                        inspect its formatted plan, and diagnose task imbalance using the Spark UI and saved event log.
+                    </p>
+                    <p><strong>Run:</strong> <code>cd labs/05-debugging</code> → <code>python run.py</code> → open the
+                        Spark UI at <code>http://localhost:4040</code> while the application is active.</p>
+                    <p><strong>Acceptance criteria:</strong> identify the slow stage; compare task-duration and
+                        shuffle-read distributions; distinguish skew from uniformly slow compute/I/O; record a measured
+                        fix and verify unchanged output. The lab disables automatic broadcasting and AQE for a
+                        predictable baseline; confirm that the executed plan contains <code>Exchange</code> and
+                        <code>SortMergeJoin</code>, not <code>BroadcastHashJoin</code>. Local mode is a learning tool;
+                        cluster-level CPU, network, object-store, and executor-isolation behavior must be validated in
+                        the actual target environment.</p>
+                    <h2 id="extension-exercises">Extension Exercises</h2>
+                    <p>The following topics remain useful after the five core labs. Treat them as focused extensions
+                        rather than separate projects that every candidate must complete before interviewing:</p>
+                    <ol>
+                        <li>RDD vs DataFrame word count; compare correctness, plan visibility, and API complexity.</li>
+                        <li>Repartition, coalesce, partitionBy, and small-file behavior on Parquet output.</li>
+                        <li>Memory/spill investigation with controlled partition sizes and executor layouts.</li>
+                        <li>Catalyst plan inspection: filter pushdown, column pruning, statistics, and AQE changes.</li>
+                        <li>JDBC extraction with safe concurrency and explicit filtering.</li>
+                        <li>CDC and SCD Type 2 with duplicate, late, and out-of-order changes.</li>
+                        <li>Streaming state growth, watermark stalls, and checkpoint compatibility.</li>
+                        <li>Spark UI, event logs, dashboard design, and incident runbooks.</li>
+                    </ol>
+                    <h2 id="senior-level-capstone-retail-data-platform">Senior-Level Capstone — Retail Data Platform
+                    </h2>
+                    <p><strong>Scenario:</strong> ingest orders, customers, inventory, and clickstream. The platform
+                        needs daily finance-grade reporting, near-real-time order metrics, SCD2 customer history,
+                        seven-year retention, replay/backfill, and multiple teams consuming the data.</p>
+                    <p><strong>Deliverables:</strong></p>
+                    <ol>
+                        <li>High-level architecture and system boundaries; explain why Spark is appropriate and where
+                            another engine/service is a better fit.</li>
+                        <li>Data contracts, grain, keys, schemas, and quality rules for each layer.</li>
+                        <li>Batch and streaming ingestion design, including offsets, watermarks, source retention, and
+                            schema evolution.</li>
+                        <li>Join/aggregation plan with expected shuffle, partition strategy, file layout, and
+                            table-format decision.</li>
+                        <li>CDC/SCD2 strategy including deletes, source ordering, duplicate delivery, and late events.
+                        </li>
+                        <li>Checkpoint, idempotency, transaction, backfill, and replay model with explicit failure
+                            windows.</li>
+                        <li>Driver/executor sizing approach with workload assumptions and measured validation—not
+                            guessed fixed sizing.</li>
+                        <li>Monitoring SLIs/SLOs, data freshness/completeness checks, alert rules, runbooks, and
+                            disaster-recovery plan.</li>
+                        <li>Security/governance model for sensitive data, workload identity, catalog permissions, and
+                            audit.</li>
+                        <li>A trade-off record: why Spark, why the streaming mode, why the storage/table format, and
+                            which alternatives were rejected.</li>
+                    </ol>
+                    <p><strong>Capstone rubric:</strong> correctness and recovery (25%), data model/contracts (15%),
+                        scalability/performance (15%), operations/observability (15%), security/governance (10%), cost
+                        and trade-offs (10%), clarity of communication (10%).</p>
+                    <h2 id="completion-checklist">Completion Checklist</h2>
+                    <ul>
+                        <li>I can build and test a DataFrame pipeline with explicit schema, data-quality checks, and
+                            safe writes.</li>
+                        <li>I can explain a job's execution from the driver to stages and tasks.</li>
+                        <li>I can diagnose a shuffle, skew, bad join, OOM, and small-file problem using evidence.</li>
+                        <li>I can make a batch rerun idempotent and explain the storage system's actual atomicity
+                            boundary.</li>
+                        <li>I can explain event time, watermark, state, checkpoint, restart, and sink guarantees.</li>
+                        <li>I can design CDC/SCD2 and a safe historical backfill.</li>
+                        <li>I can package a PySpark application, test its transformations, and reason about
+                            driver/executor dependencies.</li>
+                        <li>I have one end-to-end capstone architecture and at least one measured troubleshooting story
+                            to explain in a senior interview.</li>
+                    </ul>
+                </article>
+                <nav aria-label="Guide pagination" class="bottom-nav"><a class="prev"
+                        href="14-Interview-Question-Bank.html"><small>← Previous guide</small><strong>Apache Spark
+                            Interview Question Bank: Junior to Senior</strong></a><span></span></nav>
+            </div>
+        </main>
+    </div>
+    <script defer="" src="../assets/app.js"></script>
+</body>
+
+</html>

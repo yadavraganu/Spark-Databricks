@@ -1,895 +1,1331 @@
 <!DOCTYPE html>
 
-<html data-theme="databricks" lang="en"><head>
-<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="#15243a" name="theme-color"/>
-<meta content="Spark Cluster &amp; Resource Tuning: The Complete Guide — Apache Spark technical guide" name="description"/>
-<title>Spark Cluster &amp; Resource Tuning: The Complete Guide | Apache Spark Guides</title>
-<link href="../assets/theme.css" rel="stylesheet"/>
-</head><body>
-<header class="topbar">
-<button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
-<a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark Guides<small>Engineering Field Library</small></span></a>
-<span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
-<div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme" id="theme-picker"><option value="databricks">Databricks</option><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="warm-paper">Warm Paper</option></select></div>
-</header>
-<div class="layout">
-<aside aria-label="Guide navigation" class="sidebar">
-<div class="side-kicker">Learning path</div>
-<div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search"/></div>
-<details class="guide-nav" open=""><summary>Browse guides<span class="guide-count">15</span></summary><nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide Library</span></a><a class="" href="01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class="" href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class="" href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and Tuning</span></a><a class="" href="05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory, and State</span></a><a class="" href="06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class="" href="08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State, Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data Pipelines</span></a><a aria-current="page" class="active" href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp; Resource Tuning: The Complete Guide</span></a><a class="" href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp; Monitoring: The Complete Guide</span></a><a class="" href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark Architecture Design and Engineering Trade-offs</span></a><a class="" href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class="" href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark Interview Question Bank: Junior to Senior</span></a><a class="" href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark Hands-on Labs and Capstone</span></a></nav></details><div class="empty-search">No matching guides</div>
-<div class="side-foot">15 technical guides<br/>Apache Spark · Data Engineering</div>
-</aside>
-<main class="main"><div class="main-inner">
-<div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
-<article class="markdown-body"><h1 id="10-spark-cluster-resource-tuning-the-complete-guide">Spark Cluster &amp; Resource Tuning: The Complete Guide</h1><hr/>
-<h2 id="1-what-resource-tuning-is-and-isnt">1. What Resource Tuning Is (and Isn't)</h2>
-<p>Memory management, joins, partitioning, and Catalyst internals determine <strong>how well a job uses what it has</strong>. Resource tuning decides <strong>what it has</strong>: how many executors, how many cores and how much memory each, how big the driver is, and how those requests interact with the cluster manager, other tenants, and the hardware. A perfectly tuned query on a starved or badly shaped allocation is still slow or failing; a generous allocation with too few partitions is still idle.</p>
-<p>The recurring theme: <strong>allocation, parallelism, and memory per task must agree.</strong></p>
-<ul>
-<li><em>Allocation</em> (cores/executors) sets the number of simultaneous task slots.</li>
-<li><em>Parallelism</em> (partition count) sets how many tasks a stage has to fill those slots.</li>
-<li><em>Memory pressure per task</em> depends on the usable execution pool, concurrent task slots, cached data, and each task's working set; executor heap divided by task count is only a rough planning heuristic.</li>
-</ul>
-<p>Change one in isolation and you usually move the bottleneck rather than remove it.</p>
-<hr/>
-<h2 id="2-the-resource-model-what-you-actually-request">2. The Resource Model: What You Actually Request</h2>
-<p>Every application asks the cluster manager for a driver and a set of executors. Each executor is a JVM process (plus, for PySpark, Python worker processes) with:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Resource</th>
-<th>Config</th>
-<th>What it controls</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Executor count</td>
-<td><code>spark.executor.instances</code> (static) or dynamic allocation bounds</td>
-<td>How many executors exist</td>
-</tr>
-<tr>
-<td>Cores per executor</td>
-<td><code>spark.executor.cores</code></td>
-<td>Concurrent tasks per executor (task slots = <code>floor(cores ÷ spark.task.cpus)</code>)</td>
-</tr>
-<tr>
-<td>Heap memory</td>
-<td><code>spark.executor.memory</code></td>
-<td>JVM heap shared by all concurrent tasks</td>
-</tr>
-<tr>
-<td>Non-heap overhead</td>
-<td><code>spark.executor.memoryOverhead</code> (or <code>...Factor</code>)</td>
-<td>Native memory: JVM internals, thread stacks, NIO buffers, and (by default) Python workers</td>
-</tr>
-<tr>
-<td>Off-heap</td>
-<td><code>spark.memory.offHeap.size</code></td>
-<td>Optional Spark-managed off-heap pool, <strong>additive</strong> to heap; not synonymous with all Tungsten execution</td>
-</tr>
-<tr>
-<td>PySpark memory</td>
-<td><code>spark.executor.pyspark.memory</code></td>
-<td>Dedicated allowance for Python workers</td>
-</tr>
-<tr>
-<td>Custom resources</td>
-<td><code>spark.executor.resource.{name}.amount</code></td>
-<td>GPUs and other accelerators</td>
-</tr>
-</tbody>
-</table></div>
-<p>The <strong>container (YARN) or pod (Kubernetes) size is the sum</strong> of heap + overhead + off-heap + PySpark memory (§5). Forgetting that the request is larger than <code>spark.executor.memory</code> is the most common source of "why won't my executors fit/start" and "why was my executor killed" confusion.</p>
-<hr/>
-<h2 id="3-cluster-managers-compared">3. Cluster Managers Compared</h2>
-<p>Spark does not own machines; a <strong>cluster manager</strong> places executor processes and enforces limits.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Aspect</th>
-<th>Standalone</th>
-<th>YARN</th>
-<th>Kubernetes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Unit of placement</td>
-<td>Executor process in a worker</td>
-<td>Container (memory, vcores)</td>
-<td>Pod (CPU/memory requests and limits)</td>
-</tr>
-<tr>
-<td>Multi-tenancy</td>
-<td>Minimal (<code>spark.cores.max</code>, FIFO between apps)</td>
-<td>Strong: queues, capacity/fair scheduler, preemption, node labels</td>
-<td>Namespace quotas, priority classes, node selectors/taints, optional batch schedulers</td>
-</tr>
-<tr>
-<td>Elasticity</td>
-<td>Dynamic allocation within the worker pool</td>
-<td>Dynamic allocation; cluster itself usually fixed or autoscaled by the platform</td>
-<td>Dynamic allocation plus node autoscaling (Cluster Autoscaler/Karpenter-style)</td>
-</tr>
-<tr>
-<td>Shuffle durability options</td>
-<td>Worker-hosted external shuffle service</td>
-<td>NodeManager auxiliary service (external shuffle service)</td>
-<td>Shuffle tracking, decommissioning, PVC reuse, remote shuffle services</td>
-</tr>
-<tr>
-<td>Isolation</td>
-<td>Process-level only</td>
-<td>cgroups (if enabled), container limits</td>
-<td>Strong (container cgroups, quotas)</td>
-</tr>
-<tr>
-<td>Operational burden</td>
-<td>Lowest</td>
-<td>Moderate (Hadoop stack)</td>
-<td>Moderate–high (K8s expertise, image management)</td>
-</tr>
-<tr>
-<td>Best fit</td>
-<td>Dedicated small/medium Spark cluster, dev/test</td>
-<td>Hadoop ecosystem, shared multi-team clusters</td>
-<td>Cloud-native platforms, mixed workloads on shared infrastructure</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Deploy modes</strong></p>
-<ul>
-<li><code>client</code>: the driver runs on the submitting machine. Fine for interactive work; if that machine disconnects, the application dies, and the driver must have good network connectivity to executors.</li>
-<li><code>cluster</code>: the driver runs inside the cluster (an ApplicationMaster container on YARN, a driver pod on Kubernetes, a worker on Standalone). Preferred for production, and the driver then <strong>consumes cluster capacity</strong> you must budget for.</li>
-</ul>
-<p>Mesos support has been removed from recent Spark releases; plan around YARN, Kubernetes, or Standalone.</p>
-<hr/>
-<h2 id="4-executor-sizing-cores-memory-count">4. Executor Sizing: Cores, Memory, Count</h2>
-<p>For a node with a given amount of CPU and RAM there are many valid ways to carve it into executors. The trade-off is between <strong>"fat"</strong> and <strong>"thin"</strong> executors.</p>
-<p><strong>Fat executors (few, many cores and large heap)</strong></p>
-<ul>
-<li><em>Pros:</em> less duplicated per-JVM overhead (broadcast variable copies, connection pools, code caches); more tasks share one cached/broadcast copy of data.</li>
-<li><em>Cons:</em>
-<ul>
-<li>Throughput per executor tends to <strong>plateau</strong> as concurrent tasks grow, notably for I/O-heavy work against HDFS-style clients, and lock/contention overhead rises.</li>
-<li><strong>GC pressure</strong> grows with heap size; long pauses make executors look dead (heartbeat timeouts) and amplify failures.</li>
-<li>Heaps beyond roughly <strong>32 GB lose compressed object pointers</strong>, so every reference doubles in size and a 40 GB heap can hold <em>less</em> than a 31 GB one.</li>
-<li><strong>Bigger blast radius</strong>: losing one executor loses more tasks, cached blocks, and shuffle files.</li>
-</ul>
-</li>
-</ul>
-<p><strong>Thin executors (many, 1–2 cores)</strong></p>
-<ul>
-<li><em>Pros:</em> small blast radius, simple memory-per-task math.</li>
-<li><em>Cons:</em> maximum per-JVM overhead; broadcast variables and cached data are duplicated per executor; no sharing across concurrent tasks; more executors to schedule and track (driver load); each executor's overhead floor (384 MB minimum) is a larger fraction.</li>
-</ul>
-<p><strong>Practical heuristics</strong> (starting points, not laws)</p>
-<ul>
-<li><strong>About 4–5 cores per executor</strong> — a long-standing sweet spot from early Spark-on-HDFS sizing work. On object storage, where HDFS client contention doesn't apply, somewhat larger executors can be fine; validate by measurement.</li>
-<li><strong>Keep the heap below ~32 GB</strong> (roughly 30–31 GB to be safe) to preserve compressed pointers. If a node has far more memory, run <em>more executors per node</em> rather than one giant one.</li>
-<li><strong>Memory per core of roughly 4–8 GB</strong> covers most shuffle/aggregation workloads; join- or skew-heavy and cache-heavy workloads want more; simple scans/filters need less.</li>
-<li><strong>Reserve headroom for the node</strong>: about 1 core and 1–2 GB (more on busy nodes) for the OS and cluster daemons (NodeManager, kubelet, monitoring agents). On Kubernetes also account for DaemonSets and system pods.</li>
-<li><strong>Leave room for the driver and ApplicationMasters</strong> on the same nodes or queues.</li>
-</ul>
-<hr/>
-<h2 id="5-the-memory-to-container-math">5. The Memory-to-Container Math</h2>
-<p><strong>What the cluster manager is asked for, per executor:</strong></p>
-<pre><code>container/pod memory = spark.executor.memory            (JVM heap)
+<html data-theme="databricks" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#15243a" name="theme-color" />
+    <meta content="Spark Cluster &amp; Resource Tuning: The Complete Guide — Apache Spark technical guide"
+        name="description" />
+    <title>Spark Cluster &amp; Resource Tuning: The Complete Guide | Apache Spark Guides</title>
+    <link href="../assets/theme.css" rel="stylesheet" />
+</head>
+
+<body>
+    <header class="topbar">
+        <button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+        <a class="brand" href="../index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark
+                Guides<small>Engineering Field Library</small></span></a>
+        <span class="top-divider"></span><span class="top-context">Single library · 15 technical guides</span>
+        <div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme"
+                id="theme-picker">
+                <option value="databricks">Databricks</option>
+                <option value="midnight">Midnight</option>
+                <option value="ocean">Ocean</option>
+                <option value="warm-paper">Warm Paper</option>
+            </select></div>
+    </header>
+    <div class="layout">
+        <aside aria-label="Guide navigation" class="sidebar">
+            <div class="side-kicker">Learning path</div>
+            <div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search" /></div>
+            <details class="guide-nav" open="">
+                <summary>Browse guides<span class="guide-count">15</span></summary>
+                <nav class="nav-list"><a class="" href="../index.html"><span class="nav-num">⌂</span><span>Guide
+                            Library</span></a><a class="" href="01-Core-Architecture.html"><span
+                            class="nav-num">01</span><span>Apache Spark Core Architecture</span></a><a class=""
+                        href="02-RDDs-DataFrames-Datasets.html"><span class="nav-num">02</span><span>Spark Programming
+                            APIs: RDDs, DataFrames, Datasets, and PySpark</span></a><a class=""
+                        href="03-Partitioning-Shuffling.html"><span class="nav-num">03</span><span>Spark Partitioning
+                            &amp; Shuffling</span></a><a class="" href="04-Joins.html"><span
+                            class="nav-num">04</span><span>Apache Spark Joins: Semantics, Physical Plans, and
+                            Tuning</span></a><a class="" href="05-Memory-Management.html"><span
+                            class="nav-num">05</span><span>Apache Spark Memory Management: JVM, Python, Native Memory,
+                            and State</span></a><a class="" href="06-Performance-Tuning.html"><span
+                            class="nav-num">06</span><span>Apache Spark Performance Tuning: A Diagnostic, Data, and Code
+                            Guide</span></a><a class="" href="07-Spark-SQL-Catalyst-Internals.html"><span
+                            class="nav-num">07</span><span>Spark SQL and Catalyst Internals: From Logical Plans to
+                            Execution</span></a><a class="" href="08-Structured-Streaming.html"><span
+                            class="nav-num">08</span><span>Apache Spark Structured Streaming: Programming, State,
+                            Recovery, and Production</span></a><a class="" href="09-Fault-Tolerance.html"><span
+                            class="nav-num">09</span><span>Apache Spark Fault Tolerance and Reliable Data
+                            Pipelines</span></a><a aria-current="page" class="active"
+                        href="10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster &amp;
+                            Resource Tuning: The Complete Guide</span></a><a class=""
+                        href="11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging &amp;
+                            Monitoring: The Complete Guide</span></a><a class=""
+                        href="12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark
+                            Architecture Design and Engineering Trade-offs</span></a><a class=""
+                        href="13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache Spark
+                            Scenario-Based System Design for Data Engineer Interviews</span></a><a class=""
+                        href="14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark
+                            Interview Question Bank: Junior to Senior</span></a><a class=""
+                        href="15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache Spark
+                            Hands-on Labs and Capstone</span></a></nav>
+            </details>
+            <div class="empty-search">No matching guides</div>
+            <div class="side-foot">15 technical guides<br />Apache Spark · Data Engineering</div>
+        </aside>
+        <main class="main">
+            <div class="main-inner">
+                <div class="page-kicker">APACHE SPARK / TECHNICAL GUIDE</div>
+                <article class="markdown-body">
+                    <h1 id="10-spark-cluster-resource-tuning-the-complete-guide">Spark Cluster &amp; Resource Tuning:
+                        The Complete Guide</h1>
+                    <hr />
+                    <h2 id="1-what-resource-tuning-is-and-isnt">1. What Resource Tuning Is (and Isn't)</h2>
+                    <p>Memory management, joins, partitioning, and Catalyst internals determine <strong>how well a job
+                            uses what it has</strong>. Resource tuning decides <strong>what it has</strong>: how many
+                        executors, how many cores and how much memory each, how big the driver is, and how those
+                        requests interact with the cluster manager, other tenants, and the hardware. A perfectly tuned
+                        query on a starved or badly shaped allocation is still slow or failing; a generous allocation
+                        with too few partitions is still idle.</p>
+                    <p>The recurring theme: <strong>allocation, parallelism, and memory per task must agree.</strong>
+                    </p>
+                    <ul>
+                        <li><em>Allocation</em> (cores/executors) sets the number of simultaneous task slots.</li>
+                        <li><em>Parallelism</em> (partition count) sets how many tasks a stage has to fill those slots.
+                        </li>
+                        <li><em>Memory pressure per task</em> depends on the usable execution pool, concurrent task
+                            slots, cached data, and each task's working set; executor heap divided by task count is only
+                            a rough planning heuristic.</li>
+                    </ul>
+                    <p>Change one in isolation and you usually move the bottleneck rather than remove it.</p>
+                    <hr />
+                    <h2 id="2-the-resource-model-what-you-actually-request">2. The Resource Model: What You Actually
+                        Request</h2>
+                    <p>Every application asks the cluster manager for a driver and a set of executors. Each executor is
+                        a JVM process (plus, for PySpark, Python worker processes) with:</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Resource</th>
+                                    <th>Config</th>
+                                    <th>What it controls</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Executor count</td>
+                                    <td><code>spark.executor.instances</code> (static) or dynamic allocation bounds</td>
+                                    <td>How many executors exist</td>
+                                </tr>
+                                <tr>
+                                    <td>Cores per executor</td>
+                                    <td><code>spark.executor.cores</code></td>
+                                    <td>Concurrent tasks per executor (task slots =
+                                        <code>floor(cores ÷ spark.task.cpus)</code>)</td>
+                                </tr>
+                                <tr>
+                                    <td>Heap memory</td>
+                                    <td><code>spark.executor.memory</code></td>
+                                    <td>JVM heap shared by all concurrent tasks</td>
+                                </tr>
+                                <tr>
+                                    <td>Non-heap overhead</td>
+                                    <td><code>spark.executor.memoryOverhead</code> (or <code>...Factor</code>)</td>
+                                    <td>Native memory: JVM internals, thread stacks, NIO buffers, and (by default)
+                                        Python workers</td>
+                                </tr>
+                                <tr>
+                                    <td>Off-heap</td>
+                                    <td><code>spark.memory.offHeap.size</code></td>
+                                    <td>Optional Spark-managed off-heap pool, <strong>additive</strong> to heap; not
+                                        synonymous with all Tungsten execution</td>
+                                </tr>
+                                <tr>
+                                    <td>PySpark memory</td>
+                                    <td><code>spark.executor.pyspark.memory</code></td>
+                                    <td>Dedicated allowance for Python workers</td>
+                                </tr>
+                                <tr>
+                                    <td>Custom resources</td>
+                                    <td><code>spark.executor.resource.{name}.amount</code></td>
+                                    <td>GPUs and other accelerators</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>The <strong>container (YARN) or pod (Kubernetes) size is the sum</strong> of heap + overhead +
+                        off-heap + PySpark memory (§5). Forgetting that the request is larger than
+                        <code>spark.executor.memory</code> is the most common source of "why won't my executors
+                        fit/start" and "why was my executor killed" confusion.</p>
+                    <hr />
+                    <h2 id="3-cluster-managers-compared">3. Cluster Managers Compared</h2>
+                    <p>Spark does not own machines; a <strong>cluster manager</strong> places executor processes and
+                        enforces limits.</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Aspect</th>
+                                    <th>Standalone</th>
+                                    <th>YARN</th>
+                                    <th>Kubernetes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Unit of placement</td>
+                                    <td>Executor process in a worker</td>
+                                    <td>Container (memory, vcores)</td>
+                                    <td>Pod (CPU/memory requests and limits)</td>
+                                </tr>
+                                <tr>
+                                    <td>Multi-tenancy</td>
+                                    <td>Minimal (<code>spark.cores.max</code>, FIFO between apps)</td>
+                                    <td>Strong: queues, capacity/fair scheduler, preemption, node labels</td>
+                                    <td>Namespace quotas, priority classes, node selectors/taints, optional batch
+                                        schedulers</td>
+                                </tr>
+                                <tr>
+                                    <td>Elasticity</td>
+                                    <td>Dynamic allocation within the worker pool</td>
+                                    <td>Dynamic allocation; cluster itself usually fixed or autoscaled by the platform
+                                    </td>
+                                    <td>Dynamic allocation plus node autoscaling (Cluster Autoscaler/Karpenter-style)
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Shuffle durability options</td>
+                                    <td>Worker-hosted external shuffle service</td>
+                                    <td>NodeManager auxiliary service (external shuffle service)</td>
+                                    <td>Shuffle tracking, decommissioning, PVC reuse, remote shuffle services</td>
+                                </tr>
+                                <tr>
+                                    <td>Isolation</td>
+                                    <td>Process-level only</td>
+                                    <td>cgroups (if enabled), container limits</td>
+                                    <td>Strong (container cgroups, quotas)</td>
+                                </tr>
+                                <tr>
+                                    <td>Operational burden</td>
+                                    <td>Lowest</td>
+                                    <td>Moderate (Hadoop stack)</td>
+                                    <td>Moderate–high (K8s expertise, image management)</td>
+                                </tr>
+                                <tr>
+                                    <td>Best fit</td>
+                                    <td>Dedicated small/medium Spark cluster, dev/test</td>
+                                    <td>Hadoop ecosystem, shared multi-team clusters</td>
+                                    <td>Cloud-native platforms, mixed workloads on shared infrastructure</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Deploy modes</strong></p>
+                    <ul>
+                        <li><code>client</code>: the driver runs on the submitting machine. Fine for interactive work;
+                            if that machine disconnects, the application dies, and the driver must have good network
+                            connectivity to executors.</li>
+                        <li><code>cluster</code>: the driver runs inside the cluster (an ApplicationMaster container on
+                            YARN, a driver pod on Kubernetes, a worker on Standalone). Preferred for production, and the
+                            driver then <strong>consumes cluster capacity</strong> you must budget for.</li>
+                    </ul>
+                    <p>Mesos support has been removed from recent Spark releases; plan around YARN, Kubernetes, or
+                        Standalone.</p>
+                    <hr />
+                    <h2 id="4-executor-sizing-cores-memory-count">4. Executor Sizing: Cores, Memory, Count</h2>
+                    <p>For a node with a given amount of CPU and RAM there are many valid ways to carve it into
+                        executors. The trade-off is between <strong>"fat"</strong> and <strong>"thin"</strong>
+                        executors.</p>
+                    <p><strong>Fat executors (few, many cores and large heap)</strong></p>
+                    <ul>
+                        <li><em>Pros:</em> less duplicated per-JVM overhead (broadcast variable copies, connection
+                            pools, code caches); more tasks share one cached/broadcast copy of data.</li>
+                        <li><em>Cons:</em>
+                            <ul>
+                                <li>Throughput per executor tends to <strong>plateau</strong> as concurrent tasks grow,
+                                    notably for I/O-heavy work against HDFS-style clients, and lock/contention overhead
+                                    rises.</li>
+                                <li><strong>GC pressure</strong> grows with heap size; long pauses make executors look
+                                    dead (heartbeat timeouts) and amplify failures.</li>
+                                <li>Heaps beyond roughly <strong>32 GB lose compressed object pointers</strong>, so
+                                    every reference doubles in size and a 40 GB heap can hold <em>less</em> than a 31 GB
+                                    one.</li>
+                                <li><strong>Bigger blast radius</strong>: losing one executor loses more tasks, cached
+                                    blocks, and shuffle files.</li>
+                            </ul>
+                        </li>
+                    </ul>
+                    <p><strong>Thin executors (many, 1–2 cores)</strong></p>
+                    <ul>
+                        <li><em>Pros:</em> small blast radius, simple memory-per-task math.</li>
+                        <li><em>Cons:</em> maximum per-JVM overhead; broadcast variables and cached data are duplicated
+                            per executor; no sharing across concurrent tasks; more executors to schedule and track
+                            (driver load); each executor's overhead floor (384 MB minimum) is a larger fraction.</li>
+                    </ul>
+                    <p><strong>Practical heuristics</strong> (starting points, not laws)</p>
+                    <ul>
+                        <li><strong>About 4–5 cores per executor</strong> — a long-standing sweet spot from early
+                            Spark-on-HDFS sizing work. On object storage, where HDFS client contention doesn't apply,
+                            somewhat larger executors can be fine; validate by measurement.</li>
+                        <li><strong>Keep the heap below ~32 GB</strong> (roughly 30–31 GB to be safe) to preserve
+                            compressed pointers. If a node has far more memory, run <em>more executors per node</em>
+                            rather than one giant one.</li>
+                        <li><strong>Memory per core of roughly 4–8 GB</strong> covers most shuffle/aggregation
+                            workloads; join- or skew-heavy and cache-heavy workloads want more; simple scans/filters
+                            need less.</li>
+                        <li><strong>Reserve headroom for the node</strong>: about 1 core and 1–2 GB (more on busy nodes)
+                            for the OS and cluster daemons (NodeManager, kubelet, monitoring agents). On Kubernetes also
+                            account for DaemonSets and system pods.</li>
+                        <li><strong>Leave room for the driver and ApplicationMasters</strong> on the same nodes or
+                            queues.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="5-the-memory-to-container-math">5. The Memory-to-Container Math</h2>
+                    <p><strong>What the cluster manager is asked for, per executor:</strong></p>
+                    <pre><code>container/pod memory = spark.executor.memory            (JVM heap)
                      + spark.executor.memoryOverhead    (non-heap)
                      + spark.memory.offHeap.size        (if off-heap enabled)
                      + spark.executor.pyspark.memory    (if set)
 </code></pre>
-<p><strong>Common Spark 4.3 defaults:</strong> <code>spark.executor.memoryOverheadFactor</code> is 0.10 for the usual JVM workload and 0.40 for non-JVM applications on Kubernetes; the minimum overhead request is controlled by <code>spark.executor.minMemoryOverhead</code> (commonly 384 MiB). In simplified terms, the overhead request is the larger of the minimum and <code>executor.memory × factor</code>. Cluster-manager/version rules can differ, and an explicit <code>spark.executor.memoryOverhead</code> overrides the factor-derived value. If <code>spark.executor.pyspark.memory</code> is set, budget it as an additional resource; otherwise Python worker memory is generally included in overhead.</p>
-<p><strong>Inside the heap</strong> (see the memory guide for detail):</p>
-<pre><code>usable for execution + storage = (heap − 300 MB reserved) × spark.memory.fraction  (0.6)
+                    <p><strong>Common Spark 4.3 defaults:</strong> <code>spark.executor.memoryOverheadFactor</code> is
+                        0.10 for the usual JVM workload and 0.40 for non-JVM applications on Kubernetes; the minimum
+                        overhead request is controlled by <code>spark.executor.minMemoryOverhead</code> (commonly 384
+                        MiB). In simplified terms, the overhead request is the larger of the minimum and
+                        <code>executor.memory × factor</code>. Cluster-manager/version rules can differ, and an explicit
+                        <code>spark.executor.memoryOverhead</code> overrides the factor-derived value. If
+                        <code>spark.executor.pyspark.memory</code> is set, budget it as an additional resource;
+                        otherwise Python worker memory is generally included in overhead.</p>
+                    <p><strong>Inside the heap</strong> (see the memory guide for detail):</p>
+                    <pre><code>usable for execution + storage = (heap − 300 MB reserved) × spark.memory.fraction  (0.6)
 user memory                    = the remaining 40 %
 </code></pre>
-<p><strong>Memory available per concurrent task.</strong> All tasks on an executor share the execution pool. Spark guarantees each active task between roughly <strong>1/(2N) and 1/N</strong> of the execution pool (N = number of currently running tasks), and a task that cannot get what it needs <strong>spills</strong>. So, for planning:</p>
-<pre><code>approx. execution memory per task ≈ (heap − 0.3 GB) × 0.6 ÷ cores
+                    <p><strong>Memory available per concurrent task.</strong> All tasks on an executor share the
+                        execution pool. Spark guarantees each active task between roughly <strong>1/(2N) and
+                            1/N</strong> of the execution pool (N = number of currently running tasks), and a task that
+                        cannot get what it needs <strong>spills</strong>. So, for planning:</p>
+                    <pre><code>approx. execution memory per task ≈ (heap − 0.3 GB) × 0.6 ÷ cores
 </code></pre>
-<p>(more if storage memory is idle, since execution can borrow it; less if cached data occupies the storage region and isn't evictable in practice).</p>
-<p><strong>Platform rounding and limits to check:</strong></p>
-<ul>
-<li>YARN rounds container requests <strong>up</strong> to multiples of <code>yarn.scheduler.minimum-allocation-mb</code> and rejects requests above <code>yarn.scheduler.maximum-allocation-mb</code> and above a node's <code>yarn.nodemanager.resource.memory-mb</code>. A "19.8 GB" request may become 20 GB or 21 GB, which changes how many fit per node.</li>
-<li>For Spark-generated Kubernetes executor containers, the memory <strong>request and limit are normally set to the same computed budget</strong> (heap + overhead + off-heap + separately configured PySpark memory). Pod templates, admission policies, or custom platform tooling can alter the final spec; inspect the created pod rather than assuming the submitted arithmetic is the final limit. Exceeding the enforced limit can result in <code>OOMKilled</code>.</li>
-</ul>
-<hr/>
-<h2 id="6-worked-sizing-examples">6. Worked Sizing Examples</h2>
-<p><em>Illustrative methods, not prescriptions: the point is the order of decisions — reserve for the node, choose cores per executor, derive executor count, derive memory, then subtract overhead.</em></p>
-<h3 id="example-a-yarn-16-cores-64-gb-nodes">Example A — YARN, 16 cores / 64 GB nodes</h3>
-<ol>
-<li>Reserve 1 core and about 4 GB for OS/daemons → advertise <strong>15 vcores / 60 GB</strong> to YARN.</li>
-<li>Choose <strong>5 cores/executor</strong> → <code>15 ÷ 5 = 3</code> executors per node.</li>
-<li>Container budget per executor = <code>60 ÷ 3 = 20 GB</code>.</li>
-<li>Container = heap + 10 % overhead → heap ≈ <code>20 ÷ 1.1 ≈ 18.1 GB</code> → set <code>spark.executor.memory=18g</code> (overhead 1.8 GB → 19.8 GB, which YARN rounds up to 20 GB).</li>
-<li>Check per-task memory: <code>(18 − 0.3) × 0.6 ÷ 5 ≈ 2.1 GB</code> per task. If tasks spill, trade cores for memory (4 cores → 2.7 GB/task but only 3 executors × 4 = 12 of 15 cores used) or fix partition sizes (§7).</li>
-</ol>
-<h3 id="example-b-large-cloud-nodes-32-vcpu-256-gb">Example B — Large cloud nodes, 32 vCPU / 256 GB</h3>
-<p>Naively, six 5-core executors of ~36 GB heap each would <strong>cross the 32 GB compressed-pointer threshold</strong>. Prefer more, smaller executors:</p>
-<ol>
-<li>Reserve ~12 GB and 2 vCPU for the node → 30 vCPU / ~244 GB usable.</li>
-<li><strong>7 executors × 4 cores = 28 cores</strong>.</li>
-<li>Container budget ≈ <code>244 ÷ 7 ≈ 34.8 GB</code>.</li>
-<li>Heap <code>31g</code> + overhead <code>3.1g</code> = 34.1 GB ✔.</li>
-<li>Per-task memory: <code>(31 − 0.3) × 0.6 ÷ 4 ≈ 4.6 GB</code>.</li>
-</ol>
-<h3 id="example-c-pyspark-on-kubernetes">Example C — PySpark on Kubernetes</h3>
-<p><code>spark.executor.memory=8g</code>, non-JVM overhead factor 0.40 → overhead <code>3.2g</code> → <strong>pod memory = 11.2 GB</strong> (plus <code>spark.executor.pyspark.memory</code> if you set it separately). With 4 cores there are up to 4 Python workers in that 3.2 GB; if each worker loads a large model or builds big pandas frames, raise <code>pyspark.memory</code>/overhead or reduce cores. Remember the node must have <strong>requests</strong> available: 11.2 GB × executors per node must fit within the node's allocatable memory after system reservations.</p>
-<h3 id="example-d-fit-to-a-queuenamespace-quota">Example D — Fit to a queue/namespace quota</h3>
-<p>A queue/namespace capped at 400 cores / 1.6 TB must also hold the driver(s). With 5-core, 20 GB containers, <code>400 ÷ 5 = 80</code> executors would need 1.6 TB but leave <strong>nothing for the driver</strong>: plan 75 executors plus driver, or fewer cores per executor, <em>and</em> expect other applications in the same queue.</p>
-<hr/>
-<h2 id="7-sizing-from-the-workload-partitions-tasks-and-waves">7. Sizing From the Workload: Partitions, Tasks, and Waves</h2>
-<p>Start from the data, not the hardware, when deciding the total core count.</p>
-<p><strong>Tasks and waves.</strong> A stage with <em>T</em> tasks on <em>C</em> total cores runs in about <code>⌈T ÷ C⌉</code> <strong>waves</strong>. Example: <strong>2 TB</strong> of splittable input at <strong>128 MB</strong> per partition ≈ <strong>16,000 tasks</strong>; with 500 cores that's ~32 waves; if the average task takes 40 s, the scan stage takes roughly <code>32 × 40 s ≈ 21 minutes</code>.</p>
-<p><strong>Rules of thumb</strong></p>
-<ul>
-<li><strong>Target partition size ~100–200 MB</strong> (read side via <code>spark.sql.files.maxPartitionBytes</code>; shuffle side via shuffle partition count or AQE's advisory size).</li>
-<li><strong>2–4 tasks per core</strong> per stage gives enough slack to smooth stragglers without excessive scheduling overhead.</li>
-<li><strong>Don't over-parallelize:</strong> tasks under ~100 ms are dominated by scheduling and serialization; thousands of tiny tasks load the driver.</li>
-<li><strong>Don't under-parallelize:</strong> fewer tasks than cores leaves cores idle regardless of allocation.</li>
-<li><strong>Memory per task must cover the partition's working set.</strong> Large partitions + low memory per task = spill or OOM, fixable either by more partitions or more memory per core.</li>
-</ul>
-<p><strong>Scaling reality.</strong> Doubling cores rarely halves runtime: stragglers (skew), shuffle bandwidth, serial driver work, and per-stage fixed overhead all cap speedup (Amdahl's law). Track <strong>efficiency</strong> = <code>core-seconds of useful task time ÷ (cores × wall time)</code>; falling efficiency as you add cores means you have hit a non-compute bottleneck — fix that, don't buy more cores.</p>
-<hr/>
-<h2 id="8-driver-sizing">8. Driver Sizing</h2>
-<p>The driver is easy to under-provision because it doesn't process bulk data, yet it:</p>
-<ul>
-<li>builds and optimizes plans (large plans and thousands of columns are expensive),</li>
-<li>schedules every task (cost grows with task count × executor count),</li>
-<li>holds broadcast data before shipping it, collected results, and accumulators,</li>
-<li>keeps UI/event state in memory.</li>
-</ul>
-<p><strong>Sizing inputs</strong></p>
-<ul>
-<li><code>spark.driver.memory</code> and <code>spark.driver.cores</code>; overhead follows the same factor rules as executors (0.10; 0.40 for non-JVM on Kubernetes).</li>
-<li><strong>Broadcast joins</strong>: the broadcast side is collected on the driver first; size heap for it (and for <code>spark.driver.maxResultSize</code> if you collect results).</li>
-<li><strong>Large task counts</strong>: tens of thousands of tasks per stage, or thousands of executors, need more driver CPU and memory. Symptoms of a starved driver: long gaps between stages, a growing "scheduler delay," dropped listener events (<code>spark.scheduler.listenerbus.eventqueue.capacity</code>, default 10,000), UI sluggishness.</li>
-<li><strong>UI retention</strong> (<code>spark.ui.retainedJobs</code>/<code>retainedStages</code>/<code>retainedTasks</code>, <code>spark.sql.ui.retainedExecutions</code>) bounds how much history the driver keeps; lower them for long-running or very busy applications.</li>
-<li>In <strong>cluster mode</strong> the driver occupies a container/pod: include it in queue/quota math (§6D) and keep it off preemptible capacity.</li>
-</ul>
-<hr/>
-<h2 id="9-parallelism-vs-allocation">9. Parallelism vs. Allocation</h2>
-<p>Total task slots = <code>executors × floor(executor cores ÷ spark.task.cpus)</code> (per executor; custom resources can reduce concurrency further).</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Situation</th>
-<th>Symptom</th>
-<th>Fix</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Partitions ≪ slots</td>
-<td>Low active-task count in the Executors tab, idle cores</td>
-<td>Raise partition count (<code>repartition</code>, <code>spark.sql.shuffle.partitions</code>, smaller <code>maxPartitionBytes</code>), or reduce allocation</td>
-</tr>
-<tr>
-<td>Partitions ≫ slots with tiny tasks</td>
-<td>Many sub-100 ms tasks, high scheduler delay, busy driver</td>
-<td>Fewer, larger partitions (AQE coalescing helps for batch SQL)</td>
-</tr>
-<tr>
-<td>Slots plentiful but few <em>large</em> tasks</td>
-<td>A handful of long tasks, rest idle</td>
-<td>Skew: fix distribution (partitioning/joins guides), not allocation</td>
-</tr>
-<tr>
-<td>Memory per task too small</td>
-<td>Spill, GC time, OOM</td>
-<td>More partitions (smaller per-task data), more memory per core, or fewer cores per executor</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong><code>spark.task.cpus</code></strong> (default 1) reserves CPU capacity per task for tasks that spawn threads internally (native libraries, some ML code), so the scheduler does not oversubscribe the executor. Spark 4.3 allows fractional values as well as values above 1; task slots per executor are <code>floor(executor cores / spark.task.cpus)</code>, not a rounded-up division. Custom resource requirements can reduce the number of concurrently schedulable tasks further.</p>
-<p><strong>Spark 4.3 PySpark memory accounting:</strong> <code>spark.executor.pyspark.memory</code> is an executor-wide budget split across concurrent task capacity, not a fixed per-worker amount. <code>spark.task.cpus</code>, custom resource profiles (for example GPUs), and dynamic allocation can change the number of concurrent workers sharing it. A positive allocation that provides less than 1 MiB per concurrent task slot now fails the Python task; <code>0</code> disables the limit. Recalculate worker shares after changing executor cores, task CPU requirements, or resource profiles.</p>
-<p><strong>Locality:</strong> <code>spark.locality.wait</code> (default 3 s) controls how long the scheduler waits for a data-local slot before falling back. On disaggregated storage (object stores), data locality is meaningless for scans, and waiting just adds scheduling delay; lowering it (even to 0) can help scan-heavy jobs, but test, because shuffle-block and cached-block locality also use it.</p>
-<hr/>
-<h2 id="10-dynamic-allocation">10. Dynamic Allocation</h2>
-<p>Dynamic allocation (<code>spark.dynamicAllocation.enabled=true</code>) scales the executor count with pending work instead of fixing it for the application's life.</p>
-<p><strong>Mechanics</strong></p>
-<ul>
-<li><strong>Scale-up:</strong> when tasks have been backlogged for <code>spark.dynamicAllocation.schedulerBacklogTimeout</code> (1 s), Spark requests executors, then keeps requesting every <code>sustainedSchedulerBacklogTimeout</code> (defaults to the same value). Requests grow <strong>exponentially</strong> (1, 2, 4, 8, …) up to <code>maxExecutors</code>, so ramp-up is fast but not instantaneous.</li>
-<li><strong>Scale-down:</strong> an executor idle for <code>executorIdleTimeout</code> (60 s) is released; executors holding cached data use <code>cachedExecutorIdleTimeout</code> (default infinity, so cached data pins executors unless you lower it).</li>
-<li><strong>Bounds:</strong> <code>minExecutors</code> (default 0), <code>maxExecutors</code> (default unlimited), <code>initialExecutors</code> (defaults to <code>minExecutors</code>; if <code>spark.executor.instances</code> is also set, the larger wins).</li>
-<li><strong><code>executorAllocationRatio</code></strong> (default 1.0): scales how many executors are requested relative to what the pending tasks could use. Lower values (e.g., 0.5) help when many tiny tasks would otherwise cause over-requesting.</li>
-</ul>
-<p><strong>The shuffle dependency.</strong> Removing an executor orphans any shuffle files it holds, so dynamic allocation needs a way to keep shuffle data available: the <strong>external shuffle service</strong> (<code>spark.shuffle.service.enabled</code>), or <strong>shuffle tracking</strong> (<code>spark.dynamicAllocation.shuffleTracking.enabled</code>, which since Spark 3.4 is on by default when dynamic allocation runs without a shuffle service), under which executors holding shuffle data still needed are retained (bounded by <code>shuffleTracking.timeout</code>). Without one of these, scale-down triggers <code>FetchFailedException</code> and stage recomputation (see the fault-tolerance guide).</p>
-<p><strong>When it helps / when it doesn't</strong></p>
-<ul>
-<li><em>Helps:</em> shared clusters; jobs whose parallelism varies widely by stage (big scan, small aggregation); interactive/notebook sessions with idle periods.</li>
-<li><em>Neutral or harmful:</em> short uniform batch jobs (ramp-up overhead outweighs savings); stateful streaming (executor loss forces state reloads); latency-sensitive jobs where waiting for new executors (especially on autoscaling clusters where nodes must first boot) is costly. For those, a right-sized static allocation is simpler and more predictable.</li>
-<li><strong>Tune the ramp:</strong> on clusters with slow node startup, raise <code>minExecutors</code> or keep a warm pool; on very bursty workloads shorten <code>executorIdleTimeout</code> carefully (churn has its own cost).</li>
-</ul>
-<hr/>
-<h2 id="11-scheduling-inside-an-application-and-across-applications">11. Scheduling Inside an Application and Across Applications</h2>
-<p><strong>Within one application</strong></p>
-<ul>
-<li><code>spark.scheduler.mode=FIFO</code> (default): jobs get resources in submission order, so a long job can starve later short ones sharing the same <code>SparkContext</code>.</li>
-<li><code>FAIR</code>: jobs share resources round-robin; define <strong>pools</strong> (<code>spark.scheduler.allocation.file</code>, <code>spark.scheduler.pool</code>) with weight and minimum share to prioritize categories of work. Essential for long-lived shared sessions (notebooks, query servers) running concurrent jobs.</li>
-<li><strong>Speculative execution</strong> (<code>spark.speculation</code>) duplicates straggler tasks. It fixes environmental slowness, not data skew, and is unsafe for non-idempotent external side effects (details and the Spark 4.0 default changes are in the fault-tolerance guide).</li>
-</ul>
-<p><strong>Across applications</strong></p>
-<ul>
-<li><strong>YARN:</strong> capacity/fair scheduler <strong>queues</strong> with guaranteed capacity, elasticity, user limits, and optional preemption; submit with <code>--queue</code> / <code>spark.yarn.queue</code>.</li>
-<li><strong>Kubernetes:</strong> namespace <strong>ResourceQuotas</strong>, LimitRanges, priority classes, node selectors/taints, and optionally a batch scheduler (Volcano, YuniKorn — Spark documents integrations) for <strong>gang scheduling</strong>, so an application starts only when enough resources exist for the driver <em>and</em> executors rather than a driver grabbing resources and waiting forever for executors.</li>
-<li><strong>Standalone:</strong> <code>spark.cores.max</code> caps one application's cores; without it, the first application can take the whole cluster.</li>
-<li><strong>Isolation beyond quotas:</strong> node pools/labels keep latency-sensitive services off nodes where large batch jobs run. Application-level caps (<code>maxExecutors</code>) are cooperative; hard caps must be enforced by the cluster manager.</li>
-</ul>
-<hr/>
-<h2 id="12-yarn-specifics-optional-platform-reference">12. YARN Specifics (Optional Platform Reference)</h2>
-<ul>
-<li><strong>Resource calculator gotcha:</strong> the Capacity Scheduler's default <code>DefaultResourceCalculator</code> schedules on <strong>memory only</strong>; vcores requested via <code>spark.executor.cores</code> are not treated as a limit. Configure <code>DominantResourceCalculator</code> (and cgroups-based CPU enforcement) if you need cores enforced.</li>
-<li><strong>ApplicationMaster share:</strong> each application in cluster mode puts its driver in the AM container. <code>yarn.scheduler.capacity.maximum-am-resource-percent</code> (default 10 %) caps how much of a queue the AMs may occupy; too many concurrent drivers can fill that share and <strong>deadlock</strong> applications waiting for executors that can never be scheduled. Size AM/driver memory deliberately.</li>
-<li><strong>Container rounding and caps</strong> (§5): <code>yarn.scheduler.minimum-allocation-mb</code>, <code>maximum-allocation-mb</code>, <code>yarn.nodemanager.resource.memory-mb</code>. A Spark request larger than the maximum is rejected at submission.</li>
-<li><strong>Queues and preemption:</strong> executors can be preempted when a higher-priority queue reclaims capacity; the loss shows up as executor-lost events (not charged to the task's failure count). Use stable queues for critical jobs.</li>
-<li><strong>Node labels:</strong> <code>spark.yarn.executor.nodeLabelExpression</code> / <code>spark.yarn.am.nodeLabelExpression</code> direct executors/AMs to labeled nodes (e.g., on-demand vs. spot, GPU nodes).</li>
-<li><strong>Application attempts:</strong> <code>spark.yarn.maxAppAttempts</code> (see the fault-tolerance guide); each attempt restarts from scratch.</li>
-<li><strong>External shuffle service</strong> runs as a NodeManager auxiliary service and must be deployed and sized (its own heap and port) to be used with dynamic allocation.</li>
-</ul>
-<hr/>
-<h2 id="13-kubernetes-specifics-optional-platform-reference">13. Kubernetes Specifics (Optional Platform Reference)</h2>
-<ul>
-<li><strong>Requests and limits.</strong> Memory request = limit = heap + overhead (+ off-heap + PySpark). CPU request defaults from <code>spark.executor.cores</code> and can be set independently with <code>spark.kubernetes.executor.request.cores</code> (fractional allowed), which does <strong>not</strong> change the number of concurrent tasks (that stays <code>spark.executor.cores</code>). A CPU <strong>limit</strong> (<code>spark.kubernetes.executor.limit.cores</code>) is unset by default; hard CPU limits can introduce CFS throttling that hurts latency-sensitive tasks, so many teams set requests without limits and rely on quotas.</li>
-<li><strong>Overhead factor:</strong> 0.10 for JVM jobs, <strong>0.40 for PySpark/R</strong> (§5).</li>
-<li><strong>Pod ramp-up:</strong> <code>spark.kubernetes.allocation.batch.size</code> (default 5) and <code>batch.delay</code> (1 s) throttle how fast executor pods are requested, which can make a 500-executor start take minutes; raise the batch size for large applications (watching API-server load).</li>
-<li><strong>Ephemeral storage:</strong> shuffle spill goes to local directories backed by <code>emptyDir</code> on node disk (or <code>tmpfs</code> if <code>spark.kubernetes.local.dirs.tmpfs=true</code>, which counts against memory). Pods exceeding node <strong>ephemeral-storage</strong> limits are <strong>evicted</strong>, so size ephemeral-storage requests/limits for shuffle-heavy jobs or mount dedicated volumes (hostPath/NVMe, PVC) through <code>spark.kubernetes.executor.volumes.*</code>.</li>
-<li><strong>Pod templates</strong> (<code>spark.kubernetes.driver.podTemplateFile</code>, <code>spark.kubernetes.executor.podTemplateFile</code>) for node selectors, tolerations, affinity, priority class, sidecars, security context.</li>
-<li><strong>Scheduling:</strong> gang scheduling via Volcano/YuniKorn avoids partial-start deadlocks across competing applications. Use <strong>PodDisruptionBudgets</strong> and priority classes to protect critical drivers.</li>
-<li><strong>Node autoscaling:</strong> dynamic allocation requests pods; the autoscaler provisions nodes; <strong>node boot time becomes part of your ramp-up</strong>. Over-provisioning ("pause pods"), warm pools, or a higher <code>minExecutors</code> can hide it.</li>
-<li><strong>Shuffle durability:</strong> no external shuffle service by default; use shuffle tracking, graceful decommissioning, PVC reuse, or a remote shuffle service (fault-tolerance guide).</li>
-<li><strong>Driver pod:</strong> run it via a controller (Job or Spark Operator) with a restart policy, on stable (non-spot) nodes.</li>
-<li><strong>Debugging:</strong> <code>spark.kubernetes.executor.deleteOnTermination=false</code> keeps failed executor pods for inspection (clean up afterwards).</li>
-</ul>
-<hr/>
-<h2 id="14-standalone-specifics-optional-platform-reference">14. Standalone Specifics (Optional Platform Reference)</h2>
-<ul>
-<li>If <code>spark.executor.cores</code> is <strong>not set</strong>, each application gets <strong>one executor per worker using all of that worker's cores</strong>; setting it allows multiple executors per worker and finer packing.</li>
-<li><code>spark.deploy.spreadOut</code> (default <code>true</code>) spreads an application's executors across workers (good for data locality and I/O), while <code>false</code> packs them onto few workers (good for consolidation).</li>
-<li>Worker capacity comes from <code>SPARK_WORKER_CORES</code> and <code>SPARK_WORKER_MEMORY</code>; an application's total share is capped by <code>spark.cores.max</code>.</li>
-<li>Applications are scheduled FIFO between each other by default; one large application can monopolize the cluster without <code>spark.cores.max</code>.</li>
-<li>Master HA (ZooKeeper/filesystem recovery) is covered in the fault-tolerance guide.</li>
-</ul>
-<hr/>
-<h2 id="15-storage-network-and-local-disk">15. Storage, Network, and Local Disk</h2>
-<ul>
-<li><strong>Local disk drives shuffle and spill.</strong> <code>spark.local.dir</code> accepts a comma-separated list of directories; point them at <strong>fast local SSD/NVMe</strong>, spread over multiple disks, and never at a small root/OS volume. (On YARN it's overridden by the NodeManager's local dirs; on Standalone by <code>SPARK_LOCAL_DIRS</code>; on Kubernetes use volumes as in §13.) A full local disk is a classic "no space left on device" failure.</li>
-<li><strong>Shuffle-heavy jobs are network- and disk-bound.</strong> Choose instance types with adequate network bandwidth and local NVMe; on the cloud, "network-optimized" or storage-optimized instances often beat simply adding cores.</li>
-<li><strong>Disaggregated storage:</strong> object-store reads have different throughput/latency characteristics than HDFS — request-rate limits, listing costs, and no data locality. More executors can push you into throttling rather than speed.</li>
-<li><strong>Co-located vs. disaggregated shuffle:</strong> remote shuffle services decouple shuffle from executor lifetime (aiding elasticity and spot use) at the price of extra infrastructure.</li>
-</ul>
-<hr/>
-<h2 id="16-gc-and-jvm-settings">16. GC and JVM Settings</h2>
-<ul>
-<li><strong>G1</strong> is the default collector on modern JVMs (Spark 4 targets Java 17+) and a good default for heaps of ~8–32 GB. Frequent or long GC pauses show as high <strong>GC Time</strong> in the Executors tab (a common alarm threshold is GC time above roughly 10 % of task time).</li>
-<li><strong>Fix causes before flags:</strong> too-large partitions, caching too much, skew, and too many concurrent tasks per heap drive GC more than collector settings do. Reducing cores per executor or increasing partitions often beats tuning flags.</li>
-<li>Set JVM options via <strong><code>spark.executor.extraJavaOptions</code></strong> / <code>spark.driver.extraJavaOptions</code>. You cannot set heap size (<code>-Xmx</code>) there; use <code>spark.executor.memory</code>. For GC logs on JDK 9+ use unified logging (<code>-Xlog:gc*</code>), not the old <code>-XX:+PrintGCDetails</code> flags (which only apply to Java 8).</li>
-<li><strong>Off-heap</strong> (<code>spark.memory.offHeap.enabled</code>) moves eligible Spark-managed buffers out of the GC-managed heap, reducing GC cost for large working sets; remember it is <em>additive</em> to the container size (§5).</li>
-<li><strong>Executor size vs. GC:</strong> this is one more reason to prefer more, smaller (≤32 GB) executors over giant ones.</li>
-</ul>
-<hr/>
-<h2 id="17-gpus-custom-resources-and-stage-level-scheduling">17. GPUs, Custom Resources, and Stage-Level Scheduling</h2>
-<p><strong>Accelerator-aware scheduling (Spark 3.0+).</strong> Request GPUs (or other resources) with <code>spark.executor.resource.gpu.amount</code> and <code>spark.task.resource.gpu.amount</code>, plus a <code>discoveryScript</code> for the executor to find devices. The scheduler then places tasks only where the required resource is free. Supported on YARN, Kubernetes, and Standalone with the relevant setup (GPU nodes/labels, device plugins).</p>
-<p>Different stages in one application may need different resources. A CPU-heavy stage may need more cores, while an aggregation may need more memory or a training stage may need GPUs. Spark ResourceProfiles let an RDD stage request a different resource layout. Build a profile with <code>ResourceProfileBuilder</code> and attach it with <code>rdd.withResources(profile)</code>. Support depends on the Spark version and cluster manager. Profile conflicts are also affected by <code>spark.scheduler.resource.profileMergeConflicts</code>, so verify the behavior before using this feature in production.</p>
-<hr/>
-<h2 id="18-cloud-autoscaling-and-cost">18. Cloud, Autoscaling, and Cost</h2>
-<p><strong>Instance selection</strong></p>
-<ul>
-<li><strong>Memory-optimized</strong> (high GB/core): shuffle-, join-, and cache-heavy workloads.</li>
-<li><strong>Compute-optimized:</strong> CPU-bound transformations with small working sets.</li>
-<li><strong>Storage-optimized (NVMe):</strong> shuffle- and spill-heavy jobs.</li>
-<li>Avoid very small instances (fixed per-node overhead) and very large ones (blast radius, GC, compressed-pointer limits).</li>
-</ul>
-<p><strong>Autoscaling.</strong> Managed offerings (EMR managed scaling, Dataproc autoscaling policies, platform autoscalers) and Kubernetes node autoscalers add/remove nodes based on pending demand. Interplay with Spark: dynamic allocation requests executors → the platform adds nodes (minutes) → executors start. Use <code>minExecutors</code>/warm capacity for latency-sensitive jobs, and make sure scale-in doesn't remove nodes holding needed shuffle data (decommissioning, shuffle tracking, or remote shuffle).</p>
-<p><strong>Cost levers</strong></p>
-<ul>
-<li><strong>Right-size</strong> (§20) before scaling out: over-provisioned memory and cores are the largest hidden waste.</li>
-<li><strong>Spot/preemptible</strong> for executors, on-demand for drivers and critical state (fault-tolerance guide covers decommissioning).</li>
-<li><strong>Shorter runtime ≠ lower cost.</strong> Optimize cost = core-hours (and storage/IO), not just wall time; a job that scales poorly can be cheaper on fewer cores.</li>
-<li><strong>Idle cost:</strong> long-lived interactive clusters idle most of the day; use auto-termination, dynamic allocation with sensible idle timeouts, or serverless/ephemeral job clusters.</li>
-<li><strong>Data layout wins cost too:</strong> better partitioning, file formats, and pruning reduce the cores needed (performance-tuning guide).</li>
-</ul>
-<hr/>
-<h2 id="19-workload-shapes-starting-points">19. Workload Shapes: Starting Points</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Workload</th>
-<th>Characteristics</th>
-<th>Resource shape to start from</th>
-<th>Watch for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Large scan/ETL</strong></td>
-<td>Wide scans, simple transforms, writes</td>
-<td>Moderate memory/core, many executors, dynamic allocation, ~128 MB partitions</td>
-<td>Small files, scan throttling on object stores, driver listing time</td>
-</tr>
-<tr>
-<td><strong>Shuffle-heavy joins/aggregations</strong></td>
-<td>Large shuffles, spill risk</td>
-<td>Higher memory/core (≥6–8 GB), fast local NVMe, enough partitions, AQE on</td>
-<td>Spill, skew, local disk exhaustion, FetchFailed</td>
-</tr>
-<tr>
-<td><strong>Cache/ML-iterative</strong></td>
-<td>Reused datasets, iteration</td>
-<td>More memory/executor, storage-friendly levels, possibly fewer larger executors, checkpoints for lineage</td>
-<td>Eviction, GC, cached-executor idle timeouts</td>
-</tr>
-<tr>
-<td><strong>PySpark/UDF-heavy</strong></td>
-<td>Python workers dominate non-heap memory</td>
-<td>Higher overhead (0.3–0.4 factor or explicit <code>pyspark.memory</code>), fewer cores per executor</td>
-<td>Container kills, per-worker memory</td>
-</tr>
-<tr>
-<td><strong>Structured Streaming (stateful)</strong></td>
-<td>Always-on, state in executors</td>
-<td>Right-sized <strong>static</strong> allocation, stable executors, RocksDB for large state, headroom for catch-up</td>
-<td>State reloads on churn, GC, shuffle-partition count fixed at first start</td>
-</tr>
-<tr>
-<td><strong>Interactive/notebook/ad-hoc SQL</strong></td>
-<td>Bursty, idle gaps</td>
-<td>Dynamic allocation with <code>minExecutors</code>, FAIR pools, auto-termination</td>
-<td>Idle cost, noisy neighbors, driver memory from large <code>collect</code>s</td>
-</tr>
-<tr>
-<td><strong>GPU/ML training</strong></td>
-<td>Accelerators, few big tasks</td>
-<td>Stage-level resource profiles, <code>task.resource.gpu.amount</code>, large driver for coordination</td>
-<td>GPU idle time, data loading bottlenecks</td>
-</tr>
-</tbody>
-</table></div>
-<hr/>
-<h2 id="20-observability-and-the-right-sizing-loop">20. Observability and the Right-Sizing Loop</h2>
-<p><strong>Where to look</strong></p>
-<ul>
-<li><strong>Executors tab:</strong> active tasks vs. cores (utilization), memory used, GC time, shuffle read/write, failed tasks, and (in recent versions) peak memory metrics per executor.</li>
-<li><strong>Stages tab:</strong> task duration distribution (skew/stragglers), spill (memory/disk), shuffle read size, scheduler delay.</li>
-<li><strong>Executor metrics:</strong> enable <code>spark.eventLog.logStageExecutorMetrics=true</code> to record per-stage peaks (heap, off-heap, process-tree memory) into event logs; process-tree metrics (<code>spark.executor.processTreeMetrics.enabled</code>) expose real container memory, which is exactly what overhead sizing needs.</li>
-<li><strong>History Server</strong> to compare runs; <strong>metrics sinks</strong> (Prometheus/Graphite) for trends; cluster-manager views for pending vs. granted resources and queue wait.</li>
-</ul>
-<p><strong>The loop</strong></p>
-<ol>
-<li><strong>Baseline:</strong> run with a reasonable shape from §4–§7; record runtime, core-hours, GC %, spill, utilization, failures.</li>
-<li><strong>Classify the bottleneck:</strong> idle cores (parallelism), spill/GC/OOM (memory per task), uniform slowness at high utilization (need more compute or better code), a few long tasks (skew), long gaps between stages (driver or scheduling).</li>
-<li><strong>Change one dimension:</strong> partitions, cores per executor, memory, executor count, or driver size.</li>
-<li><strong>Re-measure</strong> and keep the change only if the targeted metric improved without hurting cost.</li>
-<li><strong>Right-size to observed peaks</strong> plus margin (peak heap and overhead from executor metrics), not to worst-case guesses.</li>
-<li><strong>Re-check periodically</strong> as data volume grows; an allocation tuned for last year's data silently degrades.</li>
-</ol>
-<hr/>
-<h2 id="21-configuration-reference-look-up-what-your-runtime-needs">21. Configuration Reference (Look Up What Your Runtime Needs)</h2>
-<p>Use this table as a navigation aid, not a memorization list. Learn the small set of settings that control resource requests, task concurrency, dynamic allocation, and memory accounting; look up the exact defaults and platform-specific switches in the deployed Spark distribution.</p>
-<p><strong>Executor and driver sizing</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Config</th>
-<th>Default</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>spark.executor.instances</code></td>
-<td>2 (YARN)</td>
-<td>Static executor count</td>
-</tr>
-<tr>
-<td><code>spark.executor.cores</code></td>
-<td>1 on YARN/K8s; all worker cores on Standalone (if unset)</td>
-<td>Cores (task slots) per executor</td>
-</tr>
-<tr>
-<td><code>spark.executor.memory</code></td>
-<td>1g</td>
-<td>Executor JVM heap</td>
-</tr>
-<tr>
-<td><code>spark.executor.memoryOverhead</code></td>
-<td>Minimum plus factor-derived value; platform/version dependent</td>
-<td>Non-heap/container memory per executor; explicit value overrides the factor</td>
-</tr>
-<tr>
-<td><code>spark.executor.memoryOverheadFactor</code></td>
-<td>0.10 usual JVM; 0.40 non-JVM Kubernetes in current docs</td>
-<td>Overhead fraction; inspect target runtime/manager</td>
-</tr>
-<tr>
-<td><code>spark.memory.offHeap.size</code></td>
-<td>0</td>
-<td>Off-heap pool (additive to the container)</td>
-</tr>
-<tr>
-<td><code>spark.executor.pyspark.memory</code></td>
-<td>unset</td>
-<td>Executor-wide Python worker budget (added to YARN/Kubernetes resource requests when set; divided across concurrent task capacity in Spark 4.3)</td>
-</tr>
-<tr>
-<td><code>spark.driver.memory</code> / <code>spark.driver.cores</code></td>
-<td>1g / 1</td>
-<td>Driver heap and cores</td>
-</tr>
-<tr>
-<td><code>spark.driver.memoryOverhead</code> / <code>...Factor</code></td>
-<td>Minimum plus factor-derived value; factor is typically 0.10 and 0.40 for non-JVM Kubernetes</td>
-<td>Driver non-heap/container memory; verify target manager/version</td>
-</tr>
-<tr>
-<td><code>spark.driver.maxResultSize</code></td>
-<td>1g</td>
-<td>Cap on collected results</td>
-</tr>
-<tr>
-<td><code>spark.task.cpus</code></td>
-<td>1</td>
-<td>Cores reserved per task</td>
-</tr>
-<tr>
-<td><code>spark.memory.fraction</code> / <code>spark.memory.storageFraction</code></td>
-<td>0.6 / 0.5</td>
-<td>Unified memory split</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Dynamic allocation</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Config</th>
-<th>Default</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>spark.dynamicAllocation.enabled</code></td>
-<td>false</td>
-<td>Enable elastic scaling</td>
-</tr>
-<tr>
-<td><code>...minExecutors</code> / <code>maxExecutors</code> / <code>initialExecutors</code></td>
-<td>0 / ∞ / <code>minExecutors</code></td>
-<td>Bounds</td>
-</tr>
-<tr>
-<td><code>...executorAllocationRatio</code></td>
-<td>1.0</td>
-<td>Scale executor requests relative to pending work</td>
-</tr>
-<tr>
-<td><code>...schedulerBacklogTimeout</code> / <code>sustainedSchedulerBacklogTimeout</code></td>
-<td>1s / same</td>
-<td>Scale-up triggers</td>
-</tr>
-<tr>
-<td><code>...executorIdleTimeout</code> / <code>cachedExecutorIdleTimeout</code></td>
-<td>60s / ∞</td>
-<td>Scale-down triggers</td>
-</tr>
-<tr>
-<td><code>...shuffleTracking.enabled</code> / <code>shuffleTracking.timeout</code></td>
-<td>true when DA on and no ESS (3.4+) / ∞</td>
-<td>Keep executors that hold needed shuffle data</td>
-</tr>
-<tr>
-<td><code>spark.shuffle.service.enabled</code></td>
-<td>false</td>
-<td>External shuffle service</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Scheduling and locality</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Config</th>
-<th>Default</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>spark.scheduler.mode</code></td>
-<td>FIFO</td>
-<td>Intra-application scheduling (<code>FAIR</code> for pools)</td>
-</tr>
-<tr>
-<td><code>spark.scheduler.pool</code> / <code>spark.scheduler.allocation.file</code></td>
-<td>unset</td>
-<td>FAIR pool assignment and definition</td>
-</tr>
-<tr>
-<td><code>spark.locality.wait</code></td>
-<td>3s</td>
-<td>Wait for data-local slots before degrading locality</td>
-</tr>
-<tr>
-<td><code>spark.speculation</code></td>
-<td>false</td>
-<td>Speculative duplicates (see fault-tolerance guide for defaults by version)</td>
-</tr>
-<tr>
-<td><code>spark.scheduler.listenerbus.eventqueue.capacity</code></td>
-<td>10000</td>
-<td>Listener event queue; drops events when the driver is overwhelmed</td>
-</tr>
-<tr>
-<td><code>spark.ui.retainedJobs</code> / <code>retainedStages</code> / <code>retainedTasks</code></td>
-<td>1000 / 1000 / 100000</td>
-<td>UI history kept in driver memory</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Cluster-manager specific</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Config</th>
-<th>Default</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>spark.yarn.queue</code></td>
-<td><code>default</code></td>
-<td>YARN queue</td>
-</tr>
-<tr>
-<td><code>spark.yarn.executor.nodeLabelExpression</code> / <code>spark.yarn.am.nodeLabelExpression</code></td>
-<td>unset</td>
-<td>Node-label placement</td>
-</tr>
-<tr>
-<td><code>spark.yarn.maxAppAttempts</code></td>
-<td>RM <code>am.max-attempts</code></td>
-<td>Application attempts</td>
-</tr>
-<tr>
-<td><code>spark.kubernetes.executor.request.cores</code></td>
-<td>unset (uses <code>spark.executor.cores</code>)</td>
-<td>Executor pod CPU request</td>
-</tr>
-<tr>
-<td><code>spark.kubernetes.executor.limit.cores</code></td>
-<td>unset</td>
-<td>Executor pod CPU limit</td>
-</tr>
-<tr>
-<td><code>spark.kubernetes.allocation.batch.size</code> / <code>batch.delay</code></td>
-<td>5 / 1s</td>
-<td>Executor pod request pacing</td>
-</tr>
-<tr>
-<td><code>spark.kubernetes.local.dirs.tmpfs</code></td>
-<td>false</td>
-<td>Back scratch dirs with RAM (counts against memory)</td>
-</tr>
-<tr>
-<td><code>spark.kubernetes.executor.deleteOnTermination</code></td>
-<td>true</td>
-<td>Delete executor pods when they end</td>
-</tr>
-<tr>
-<td><code>spark.cores.max</code> (Standalone)</td>
-<td>unset</td>
-<td>Cap on total cores per application</td>
-</tr>
-<tr>
-<td><code>spark.deploy.spreadOut</code> (Standalone master)</td>
-<td>true</td>
-<td>Spread vs. pack executors</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>GPUs and profiles</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Config</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>spark.executor.resource.gpu.amount</code> / <code>spark.task.resource.gpu.amount</code></td>
-<td>GPUs per executor / per task</td>
-</tr>
-<tr>
-<td><code>spark.executor.resource.gpu.discoveryScript</code></td>
-<td>Script to discover devices</td>
-</tr>
-<tr>
-<td><code>spark.scheduler.resource.profileMergeConflicts</code></td>
-<td>Behavior when stage-level profiles conflict</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Observability</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Config</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>spark.eventLog.enabled</code> / <code>spark.eventLog.logStageExecutorMetrics</code></td>
-<td>Persist events and per-stage executor peaks</td>
-</tr>
-<tr>
-<td><code>spark.executor.processTreeMetrics.enabled</code></td>
-<td>Collect process-tree memory metrics</td>
-</tr>
-<tr>
-<td><code>spark.metrics.conf</code></td>
-<td>Export metrics to external sinks</td>
-</tr>
-</tbody>
-</table></div>
-<hr/>
-<h2 id="22-failure-and-inefficiency-patterns">22. Failure and Inefficiency Patterns</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Symptom</th>
-<th>Likely cause</th>
-<th>Check / fix</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Executors never start, or the application waits forever</td>
-<td>Request exceeds node/queue/namespace capacity (container larger than <code>maximum-allocation-mb</code>, pod larger than any node, quota exhausted)</td>
-<td>Recompute the request (§5); compare to node allocatable, queue limits</td>
-</tr>
-<tr>
-<td>Executor killed: "exceeding memory limits" / <code>OOMKilled</code></td>
-<td>Overhead too small (native, Python, off-heap)</td>
-<td><code>memoryOverhead</code>/factor, <code>pyspark.memory</code>; keep off-heap and PySpark in the budget</td>
-</tr>
-<tr>
-<td>Low active-task count, idle cores</td>
-<td>Too few partitions, or skew</td>
-<td>Partitioning guide; raise partitions; check task duration spread</td>
-</tr>
-<tr>
-<td>Spill and high GC, tasks slow</td>
-<td>Memory per task too small</td>
-<td>More partitions, fewer cores per executor, more memory, off-heap</td>
-</tr>
-<tr>
-<td>Runtime stops improving as executors are added</td>
-<td>Non-compute bottleneck (skew, shuffle, driver, storage throttling) or over-fat executors</td>
-<td>Efficiency metric (§7); fix the bottleneck; consider smaller executors</td>
-</tr>
-<tr>
-<td>Throughput plateau with very large executors</td>
-<td>I/O contention, GC, lock overhead</td>
-<td>~4–5 cores per executor; keep heap &lt; ~32 GB</td>
-</tr>
-<tr>
-<td>Long gaps between stages; "scheduler delay" high</td>
-<td>Driver starved or too many tiny tasks</td>
-<td>Driver cores/memory; fewer, larger tasks; UI retention</td>
-</tr>
-<tr>
-<td>Dynamic allocation scale-down causes <code>FetchFailed</code></td>
-<td>No shuffle service or shuffle tracking</td>
-<td>Enable one; check version defaults</td>
-</tr>
-<tr>
-<td>Jobs slow to ramp up on Kubernetes</td>
-<td>Pod pacing and node boot time</td>
-<td>Raise <code>allocation.batch.size</code>; warm capacity; higher <code>minExecutors</code></td>
-</tr>
-<tr>
-<td>Pods evicted for ephemeral storage</td>
-<td>Shuffle spill exceeds node/pod ephemeral-storage</td>
-<td>Larger limits, dedicated volumes, fix skew/spill</td>
-</tr>
-<tr>
-<td>Several applications all hang waiting for executors</td>
-<td>Drivers hold resources while executors can't be scheduled (AM share exhausted, no gang scheduling)</td>
-<td><code>maximum-am-resource-percent</code>, gang scheduling (Volcano/YuniKorn), admission control</td>
-</tr>
-<tr>
-<td>One application monopolizes a shared cluster</td>
-<td>No hard cluster-manager quota</td>
-<td>Queues/ResourceQuotas; <code>spark.cores.max</code>; <code>maxExecutors</code> as a courtesy cap only</td>
-</tr>
-<tr>
-<td><code>spark.executor.cores</code> has no effect on YARN CPU use</td>
-<td><code>DefaultResourceCalculator</code> is memory-only</td>
-<td><code>DominantResourceCalculator</code>, CPU cgroups</td>
-</tr>
-<tr>
-<td>Cost much higher than expected for modest data</td>
-<td>Over-provisioned memory/cores, idle long-lived clusters, no auto-termination</td>
-<td>Right-size from peaks; dynamic allocation; ephemeral clusters</td>
-</tr>
-</tbody>
-</table></div>
-<hr/>
-<h2 id="23-anti-patterns">23. Anti-Patterns</h2>
-<ul>
-<li><strong>"Max everything."</strong> Giving every job the biggest executors and most cores hides inefficiency, inflates cost, and increases GC and blast radius.</li>
-<li><strong>Copying configs between workloads or clusters</strong> without re-deriving them from node shape and data size.</li>
-<li><strong>1-core executors everywhere</strong> (duplicated overhead, no sharing) or <strong>one giant executor per node</strong> (GC, compressed-pointer loss, plateau).</li>
-<li><strong>Ignoring overhead</strong>: sizing <code>spark.executor.memory</code> to the container and wondering about kills.</li>
-<li><strong>Heap above ~32 GB</strong> as a "more memory is better" reflex.</li>
-<li><strong>Fixing skew with more executors.</strong></li>
-<li><strong>Dynamic allocation without shuffle durability</strong>, or on stateful streaming.</li>
-<li><strong>Driver on spot capacity</strong> or left at default size for a large job.</li>
-<li><strong>Relying on application-level caps</strong> (<code>maxExecutors</code>) for isolation on a shared cluster.</li>
-<li><strong>Never revisiting allocation</strong> as data grows.</li>
-</ul>
-<hr/>
-<h2 id="24-tuning-checklist">24. Tuning Checklist</h2>
-<p><strong>Shape</strong></p>
-<ul>
-<li>Executors sized by method: reserve node headroom → ~4–5 cores/executor → derive count → derive memory → subtract overhead.</li>
-<li>Heap below ~32 GB; more executors per node rather than bigger ones.</li>
-<li>Container/pod request computed as heap + overhead + off-heap + PySpark and fits node, queue, and quota limits (with YARN rounding in mind).</li>
-<li>PySpark/R jobs have measured non-JVM overhead; if <code>pyspark.memory</code> is configured, verify platform enforcement and per-task-slot allocation (Spark 4.3+).</li>
-<li>Driver sized for broadcasts, task count, result size, and UI retention; on stable capacity; budgeted in cluster mode.</li>
-</ul>
-<p><strong>Parallelism and memory per task</strong></p>
-<ul>
-<li>Partition counts give 2–4 tasks per core and ~100–200 MB partitions.</li>
-<li>Approximate average usable execution/storage memory per concurrent task (<code>≈ (heap − 0.3 GB) × 0.6 ÷ task slots</code>) covers the working set, or partitions are made smaller; the Unified Memory Manager shares this pool dynamically, so this is not a per-task reservation.</li>
-<li>Locality wait considered for object-store workloads.</li>
-</ul>
-<p><strong>Elasticity and scheduling</strong></p>
-<ul>
-<li>Dynamic allocation used only where workload varies, with shuffle service or shuffle tracking in place; bounds (<code>min/max/initial</code>) set deliberately.</li>
-<li>FAIR scheduling/pools for concurrent jobs in one application.</li>
-<li>Hard quotas (queues/namespace quotas) enforced by the cluster manager; AM/driver share and gang scheduling considered.</li>
-</ul>
-<p><strong>Infrastructure</strong></p>
-<ul>
-<li><code>spark.local.dir</code>/volumes on fast, large local disks; ephemeral-storage limits sized on Kubernetes.</li>
-<li>Instance family matched to workload (memory, compute, NVMe, network).</li>
-<li>Autoscaler behavior (boot time, scale-in) accounted for; spot used with decommissioning.</li>
-</ul>
-<p><strong>Validation</strong></p>
-<ul>
-<li>Right-sizing loop run on real data; peak memory metrics collected; GC time and spill reviewed.</li>
-<li>Efficiency tracked as cores are added; scaling stops where non-compute bottlenecks begin.</li>
-<li>Allocation reviewed periodically as data and workloads change.</li>
-</ul>
-<hr/>
-<h2 id="25-a-concise-mental-model">25. A Concise Mental Model</h2>
-<ul>
-<li><strong>The cluster manager decides what Spark can have; Spark's configs decide how to ask for it and how to shape it.</strong></li>
-<li><strong>A request is bigger than <code>spark.executor.memory</code></strong>: heap + overhead + off-heap + PySpark. Most "killed" and "won't start" problems come from forgetting this.</li>
-<li><strong>Executor size is a three-way trade-off</strong> (cores, memory, count). Fat executors pay in GC, contention, and blast radius (and lose compressed pointers past ~32 GB); thin executors pay in duplicated overhead and lost sharing.</li>
-<li><strong>Allocation, parallelism, and memory per task must agree.</strong> Tasks ÷ cores gives waves; heap × 0.6 ÷ cores gives per-task memory. Fix the one that's actually wrong.</li>
-<li><strong>Scaling has limits.</strong> Skew, shuffle, driver work, and storage throttling cap speedup; watch efficiency and stop adding cores when it falls.</li>
-<li><strong>Dynamic allocation is elasticity bolted onto a shuffle-durability problem.</strong> It needs a shuffle service or shuffle tracking, and it suits variable batch and interactive work better than stateful streaming.</li>
-<li><strong>Isolation is enforced by the cluster manager</strong>, not by cooperative application settings.</li>
-<li><strong>Measure, change one thing, re-measure.</strong> Right-size to observed peaks, and revisit as data grows.</li>
-</ul>
-<h2 id="26-version-and-deployment-guardrails">26. Version and Deployment Guardrails</h2>
-<ul>
-<li><code>spark.executor.memoryOverheadFactor</code>, its minimum, and driver equivalents are version- and cluster-manager-sensitive. Current Spark documentation lists a higher default factor for non-JVM Kubernetes jobs than for the usual JVM workload.</li>
-<li>Executor container sizing is not identical across YARN, Kubernetes, and Standalone; explicitly add off-heap and separately configured PySpark memory where required by the target manager.</li>
-<li>A high executor heap is not always the best fix. More cores per executor increase concurrent task and Python-worker memory pressure; fewer cores per executor may improve isolation at the cost of more JVMs and scheduling overhead.</li>
-<li>Confirm the final executor request in the cluster manager rather than relying solely on arithmetic in an interview answer.</li>
-</ul>
-</article>
-<nav aria-label="Guide pagination" class="bottom-nav"><a class="prev" href="09-Fault-Tolerance.html"><small>← Previous guide</small><strong>Apache Spark Fault Tolerance and Reliable Data Pipelines</strong></a><a class="next" href="11-Debugging-Monitoring.html"><small>Next guide →</small><strong>Spark Debugging &amp; Monitoring: The Complete Guide</strong></a></nav>
-</div></main>
-</div>
-<script defer="" src="../assets/app.js"></script>
-</body></html>
+                    <p>(more if storage memory is idle, since execution can borrow it; less if cached data occupies the
+                        storage region and isn't evictable in practice).</p>
+                    <p><strong>Platform rounding and limits to check:</strong></p>
+                    <ul>
+                        <li>YARN rounds container requests <strong>up</strong> to multiples of
+                            <code>yarn.scheduler.minimum-allocation-mb</code> and rejects requests above
+                            <code>yarn.scheduler.maximum-allocation-mb</code> and above a node's
+                            <code>yarn.nodemanager.resource.memory-mb</code>. A "19.8 GB" request may become 20 GB or 21
+                            GB, which changes how many fit per node.</li>
+                        <li>For Spark-generated Kubernetes executor containers, the memory <strong>request and limit are
+                                normally set to the same computed budget</strong> (heap + overhead + off-heap +
+                            separately configured PySpark memory). Pod templates, admission policies, or custom platform
+                            tooling can alter the final spec; inspect the created pod rather than assuming the submitted
+                            arithmetic is the final limit. Exceeding the enforced limit can result in
+                            <code>OOMKilled</code>.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="6-worked-sizing-examples">6. Worked Sizing Examples</h2>
+                    <p><em>Illustrative methods, not prescriptions: the point is the order of decisions — reserve for
+                            the node, choose cores per executor, derive executor count, derive memory, then subtract
+                            overhead.</em></p>
+                    <h3 id="example-a-yarn-16-cores-64-gb-nodes">Example A — YARN, 16 cores / 64 GB nodes</h3>
+                    <ol>
+                        <li>Reserve 1 core and about 4 GB for OS/daemons → advertise <strong>15 vcores / 60 GB</strong>
+                            to YARN.</li>
+                        <li>Choose <strong>5 cores/executor</strong> → <code>15 ÷ 5 = 3</code> executors per node.</li>
+                        <li>Container budget per executor = <code>60 ÷ 3 = 20 GB</code>.</li>
+                        <li>Container = heap + 10 % overhead → heap ≈ <code>20 ÷ 1.1 ≈ 18.1 GB</code> → set
+                            <code>spark.executor.memory=18g</code> (overhead 1.8 GB → 19.8 GB, which YARN rounds up to
+                            20 GB).</li>
+                        <li>Check per-task memory: <code>(18 − 0.3) × 0.6 ÷ 5 ≈ 2.1 GB</code> per task. If tasks spill,
+                            trade cores for memory (4 cores → 2.7 GB/task but only 3 executors × 4 = 12 of 15 cores
+                            used) or fix partition sizes (§7).</li>
+                    </ol>
+                    <h3 id="example-b-large-cloud-nodes-32-vcpu-256-gb">Example B — Large cloud nodes, 32 vCPU / 256 GB
+                    </h3>
+                    <p>Naively, six 5-core executors of ~36 GB heap each would <strong>cross the 32 GB
+                            compressed-pointer threshold</strong>. Prefer more, smaller executors:</p>
+                    <ol>
+                        <li>Reserve ~12 GB and 2 vCPU for the node → 30 vCPU / ~244 GB usable.</li>
+                        <li><strong>7 executors × 4 cores = 28 cores</strong>.</li>
+                        <li>Container budget ≈ <code>244 ÷ 7 ≈ 34.8 GB</code>.</li>
+                        <li>Heap <code>31g</code> + overhead <code>3.1g</code> = 34.1 GB ✔.</li>
+                        <li>Per-task memory: <code>(31 − 0.3) × 0.6 ÷ 4 ≈ 4.6 GB</code>.</li>
+                    </ol>
+                    <h3 id="example-c-pyspark-on-kubernetes">Example C — PySpark on Kubernetes</h3>
+                    <p><code>spark.executor.memory=8g</code>, non-JVM overhead factor 0.40 → overhead <code>3.2g</code>
+                        → <strong>pod memory = 11.2 GB</strong> (plus <code>spark.executor.pyspark.memory</code> if you
+                        set it separately). With 4 cores there are up to 4 Python workers in that 3.2 GB; if each worker
+                        loads a large model or builds big pandas frames, raise <code>pyspark.memory</code>/overhead or
+                        reduce cores. Remember the node must have <strong>requests</strong> available: 11.2 GB ×
+                        executors per node must fit within the node's allocatable memory after system reservations.</p>
+                    <h3 id="example-d-fit-to-a-queuenamespace-quota">Example D — Fit to a queue/namespace quota</h3>
+                    <p>A queue/namespace capped at 400 cores / 1.6 TB must also hold the driver(s). With 5-core, 20 GB
+                        containers, <code>400 ÷ 5 = 80</code> executors would need 1.6 TB but leave <strong>nothing for
+                            the driver</strong>: plan 75 executors plus driver, or fewer cores per executor,
+                        <em>and</em> expect other applications in the same queue.</p>
+                    <hr />
+                    <h2 id="7-sizing-from-the-workload-partitions-tasks-and-waves">7. Sizing From the Workload:
+                        Partitions, Tasks, and Waves</h2>
+                    <p>Start from the data, not the hardware, when deciding the total core count.</p>
+                    <p><strong>Tasks and waves.</strong> A stage with <em>T</em> tasks on <em>C</em> total cores runs in
+                        about <code>⌈T ÷ C⌉</code> <strong>waves</strong>. Example: <strong>2 TB</strong> of splittable
+                        input at <strong>128 MB</strong> per partition ≈ <strong>16,000 tasks</strong>; with 500 cores
+                        that's ~32 waves; if the average task takes 40 s, the scan stage takes roughly
+                        <code>32 × 40 s ≈ 21 minutes</code>.</p>
+                    <p><strong>Rules of thumb</strong></p>
+                    <ul>
+                        <li><strong>Target partition size ~100–200 MB</strong> (read side via
+                            <code>spark.sql.files.maxPartitionBytes</code>; shuffle side via shuffle partition count or
+                            AQE's advisory size).</li>
+                        <li><strong>2–4 tasks per core</strong> per stage gives enough slack to smooth stragglers
+                            without excessive scheduling overhead.</li>
+                        <li><strong>Don't over-parallelize:</strong> tasks under ~100 ms are dominated by scheduling and
+                            serialization; thousands of tiny tasks load the driver.</li>
+                        <li><strong>Don't under-parallelize:</strong> fewer tasks than cores leaves cores idle
+                            regardless of allocation.</li>
+                        <li><strong>Memory per task must cover the partition's working set.</strong> Large partitions +
+                            low memory per task = spill or OOM, fixable either by more partitions or more memory per
+                            core.</li>
+                    </ul>
+                    <p><strong>Scaling reality.</strong> Doubling cores rarely halves runtime: stragglers (skew),
+                        shuffle bandwidth, serial driver work, and per-stage fixed overhead all cap speedup (Amdahl's
+                        law). Track <strong>efficiency</strong> =
+                        <code>core-seconds of useful task time ÷ (cores × wall time)</code>; falling efficiency as you
+                        add cores means you have hit a non-compute bottleneck — fix that, don't buy more cores.</p>
+                    <hr />
+                    <h2 id="8-driver-sizing">8. Driver Sizing</h2>
+                    <p>The driver is easy to under-provision because it doesn't process bulk data, yet it:</p>
+                    <ul>
+                        <li>builds and optimizes plans (large plans and thousands of columns are expensive),</li>
+                        <li>schedules every task (cost grows with task count × executor count),</li>
+                        <li>holds broadcast data before shipping it, collected results, and accumulators,</li>
+                        <li>keeps UI/event state in memory.</li>
+                    </ul>
+                    <p><strong>Sizing inputs</strong></p>
+                    <ul>
+                        <li><code>spark.driver.memory</code> and <code>spark.driver.cores</code>; overhead follows the
+                            same factor rules as executors (0.10; 0.40 for non-JVM on Kubernetes).</li>
+                        <li><strong>Broadcast joins</strong>: the broadcast side is collected on the driver first; size
+                            heap for it (and for <code>spark.driver.maxResultSize</code> if you collect results).</li>
+                        <li><strong>Large task counts</strong>: tens of thousands of tasks per stage, or thousands of
+                            executors, need more driver CPU and memory. Symptoms of a starved driver: long gaps between
+                            stages, a growing "scheduler delay," dropped listener events
+                            (<code>spark.scheduler.listenerbus.eventqueue.capacity</code>, default 10,000), UI
+                            sluggishness.</li>
+                        <li><strong>UI retention</strong>
+                            (<code>spark.ui.retainedJobs</code>/<code>retainedStages</code>/<code>retainedTasks</code>,
+                            <code>spark.sql.ui.retainedExecutions</code>) bounds how much history the driver keeps;
+                            lower them for long-running or very busy applications.</li>
+                        <li>In <strong>cluster mode</strong> the driver occupies a container/pod: include it in
+                            queue/quota math (§6D) and keep it off preemptible capacity.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="9-parallelism-vs-allocation">9. Parallelism vs. Allocation</h2>
+                    <p>Total task slots = <code>executors × floor(executor cores ÷ spark.task.cpus)</code> (per
+                        executor; custom resources can reduce concurrency further).</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Situation</th>
+                                    <th>Symptom</th>
+                                    <th>Fix</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Partitions ≪ slots</td>
+                                    <td>Low active-task count in the Executors tab, idle cores</td>
+                                    <td>Raise partition count (<code>repartition</code>,
+                                        <code>spark.sql.shuffle.partitions</code>, smaller
+                                        <code>maxPartitionBytes</code>), or reduce allocation</td>
+                                </tr>
+                                <tr>
+                                    <td>Partitions ≫ slots with tiny tasks</td>
+                                    <td>Many sub-100 ms tasks, high scheduler delay, busy driver</td>
+                                    <td>Fewer, larger partitions (AQE coalescing helps for batch SQL)</td>
+                                </tr>
+                                <tr>
+                                    <td>Slots plentiful but few <em>large</em> tasks</td>
+                                    <td>A handful of long tasks, rest idle</td>
+                                    <td>Skew: fix distribution (partitioning/joins guides), not allocation</td>
+                                </tr>
+                                <tr>
+                                    <td>Memory per task too small</td>
+                                    <td>Spill, GC time, OOM</td>
+                                    <td>More partitions (smaller per-task data), more memory per core, or fewer cores
+                                        per executor</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong><code>spark.task.cpus</code></strong> (default 1) reserves CPU capacity per task for
+                        tasks that spawn threads internally (native libraries, some ML code), so the scheduler does not
+                        oversubscribe the executor. Spark 4.3 allows fractional values as well as values above 1; task
+                        slots per executor are <code>floor(executor cores / spark.task.cpus)</code>, not a rounded-up
+                        division. Custom resource requirements can reduce the number of concurrently schedulable tasks
+                        further.</p>
+                    <p><strong>Spark 4.3 PySpark memory accounting:</strong> <code>spark.executor.pyspark.memory</code>
+                        is an executor-wide budget split across concurrent task capacity, not a fixed per-worker amount.
+                        <code>spark.task.cpus</code>, custom resource profiles (for example GPUs), and dynamic
+                        allocation can change the number of concurrent workers sharing it. A positive allocation that
+                        provides less than 1 MiB per concurrent task slot now fails the Python task; <code>0</code>
+                        disables the limit. Recalculate worker shares after changing executor cores, task CPU
+                        requirements, or resource profiles.</p>
+                    <p><strong>Locality:</strong> <code>spark.locality.wait</code> (default 3 s) controls how long the
+                        scheduler waits for a data-local slot before falling back. On disaggregated storage (object
+                        stores), data locality is meaningless for scans, and waiting just adds scheduling delay;
+                        lowering it (even to 0) can help scan-heavy jobs, but test, because shuffle-block and
+                        cached-block locality also use it.</p>
+                    <hr />
+                    <h2 id="10-dynamic-allocation">10. Dynamic Allocation</h2>
+                    <p>Dynamic allocation (<code>spark.dynamicAllocation.enabled=true</code>) scales the executor count
+                        with pending work instead of fixing it for the application's life.</p>
+                    <p><strong>Mechanics</strong></p>
+                    <ul>
+                        <li><strong>Scale-up:</strong> when tasks have been backlogged for
+                            <code>spark.dynamicAllocation.schedulerBacklogTimeout</code> (1 s), Spark requests
+                            executors, then keeps requesting every <code>sustainedSchedulerBacklogTimeout</code>
+                            (defaults to the same value). Requests grow <strong>exponentially</strong> (1, 2, 4, 8, …)
+                            up to <code>maxExecutors</code>, so ramp-up is fast but not instantaneous.</li>
+                        <li><strong>Scale-down:</strong> an executor idle for <code>executorIdleTimeout</code> (60 s) is
+                            released; executors holding cached data use <code>cachedExecutorIdleTimeout</code> (default
+                            infinity, so cached data pins executors unless you lower it).</li>
+                        <li><strong>Bounds:</strong> <code>minExecutors</code> (default 0), <code>maxExecutors</code>
+                            (default unlimited), <code>initialExecutors</code> (defaults to <code>minExecutors</code>;
+                            if <code>spark.executor.instances</code> is also set, the larger wins).</li>
+                        <li><strong><code>executorAllocationRatio</code></strong> (default 1.0): scales how many
+                            executors are requested relative to what the pending tasks could use. Lower values (e.g.,
+                            0.5) help when many tiny tasks would otherwise cause over-requesting.</li>
+                    </ul>
+                    <p><strong>The shuffle dependency.</strong> Removing an executor orphans any shuffle files it holds,
+                        so dynamic allocation needs a way to keep shuffle data available: the <strong>external shuffle
+                            service</strong> (<code>spark.shuffle.service.enabled</code>), or <strong>shuffle
+                            tracking</strong> (<code>spark.dynamicAllocation.shuffleTracking.enabled</code>, which since
+                        Spark 3.4 is on by default when dynamic allocation runs without a shuffle service), under which
+                        executors holding shuffle data still needed are retained (bounded by
+                        <code>shuffleTracking.timeout</code>). Without one of these, scale-down triggers
+                        <code>FetchFailedException</code> and stage recomputation (see the fault-tolerance guide).</p>
+                    <p><strong>When it helps / when it doesn't</strong></p>
+                    <ul>
+                        <li><em>Helps:</em> shared clusters; jobs whose parallelism varies widely by stage (big scan,
+                            small aggregation); interactive/notebook sessions with idle periods.</li>
+                        <li><em>Neutral or harmful:</em> short uniform batch jobs (ramp-up overhead outweighs savings);
+                            stateful streaming (executor loss forces state reloads); latency-sensitive jobs where
+                            waiting for new executors (especially on autoscaling clusters where nodes must first boot)
+                            is costly. For those, a right-sized static allocation is simpler and more predictable.</li>
+                        <li><strong>Tune the ramp:</strong> on clusters with slow node startup, raise
+                            <code>minExecutors</code> or keep a warm pool; on very bursty workloads shorten
+                            <code>executorIdleTimeout</code> carefully (churn has its own cost).</li>
+                    </ul>
+                    <hr />
+                    <h2 id="11-scheduling-inside-an-application-and-across-applications">11. Scheduling Inside an
+                        Application and Across Applications</h2>
+                    <p><strong>Within one application</strong></p>
+                    <ul>
+                        <li><code>spark.scheduler.mode=FIFO</code> (default): jobs get resources in submission order, so
+                            a long job can starve later short ones sharing the same <code>SparkContext</code>.</li>
+                        <li><code>FAIR</code>: jobs share resources round-robin; define <strong>pools</strong>
+                            (<code>spark.scheduler.allocation.file</code>, <code>spark.scheduler.pool</code>) with
+                            weight and minimum share to prioritize categories of work. Essential for long-lived shared
+                            sessions (notebooks, query servers) running concurrent jobs.</li>
+                        <li><strong>Speculative execution</strong> (<code>spark.speculation</code>) duplicates straggler
+                            tasks. It fixes environmental slowness, not data skew, and is unsafe for non-idempotent
+                            external side effects (details and the Spark 4.0 default changes are in the fault-tolerance
+                            guide).</li>
+                    </ul>
+                    <p><strong>Across applications</strong></p>
+                    <ul>
+                        <li><strong>YARN:</strong> capacity/fair scheduler <strong>queues</strong> with guaranteed
+                            capacity, elasticity, user limits, and optional preemption; submit with <code>--queue</code>
+                            / <code>spark.yarn.queue</code>.</li>
+                        <li><strong>Kubernetes:</strong> namespace <strong>ResourceQuotas</strong>, LimitRanges,
+                            priority classes, node selectors/taints, and optionally a batch scheduler (Volcano, YuniKorn
+                            — Spark documents integrations) for <strong>gang scheduling</strong>, so an application
+                            starts only when enough resources exist for the driver <em>and</em> executors rather than a
+                            driver grabbing resources and waiting forever for executors.</li>
+                        <li><strong>Standalone:</strong> <code>spark.cores.max</code> caps one application's cores;
+                            without it, the first application can take the whole cluster.</li>
+                        <li><strong>Isolation beyond quotas:</strong> node pools/labels keep latency-sensitive services
+                            off nodes where large batch jobs run. Application-level caps (<code>maxExecutors</code>) are
+                            cooperative; hard caps must be enforced by the cluster manager.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="12-yarn-specifics-optional-platform-reference">12. YARN Specifics (Optional Platform
+                        Reference)</h2>
+                    <ul>
+                        <li><strong>Resource calculator gotcha:</strong> the Capacity Scheduler's default
+                            <code>DefaultResourceCalculator</code> schedules on <strong>memory only</strong>; vcores
+                            requested via <code>spark.executor.cores</code> are not treated as a limit. Configure
+                            <code>DominantResourceCalculator</code> (and cgroups-based CPU enforcement) if you need
+                            cores enforced.</li>
+                        <li><strong>ApplicationMaster share:</strong> each application in cluster mode puts its driver
+                            in the AM container. <code>yarn.scheduler.capacity.maximum-am-resource-percent</code>
+                            (default 10 %) caps how much of a queue the AMs may occupy; too many concurrent drivers can
+                            fill that share and <strong>deadlock</strong> applications waiting for executors that can
+                            never be scheduled. Size AM/driver memory deliberately.</li>
+                        <li><strong>Container rounding and caps</strong> (§5):
+                            <code>yarn.scheduler.minimum-allocation-mb</code>, <code>maximum-allocation-mb</code>,
+                            <code>yarn.nodemanager.resource.memory-mb</code>. A Spark request larger than the maximum is
+                            rejected at submission.</li>
+                        <li><strong>Queues and preemption:</strong> executors can be preempted when a higher-priority
+                            queue reclaims capacity; the loss shows up as executor-lost events (not charged to the
+                            task's failure count). Use stable queues for critical jobs.</li>
+                        <li><strong>Node labels:</strong> <code>spark.yarn.executor.nodeLabelExpression</code> /
+                            <code>spark.yarn.am.nodeLabelExpression</code> direct executors/AMs to labeled nodes (e.g.,
+                            on-demand vs. spot, GPU nodes).</li>
+                        <li><strong>Application attempts:</strong> <code>spark.yarn.maxAppAttempts</code> (see the
+                            fault-tolerance guide); each attempt restarts from scratch.</li>
+                        <li><strong>External shuffle service</strong> runs as a NodeManager auxiliary service and must
+                            be deployed and sized (its own heap and port) to be used with dynamic allocation.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="13-kubernetes-specifics-optional-platform-reference">13. Kubernetes Specifics (Optional
+                        Platform Reference)</h2>
+                    <ul>
+                        <li><strong>Requests and limits.</strong> Memory request = limit = heap + overhead (+ off-heap +
+                            PySpark). CPU request defaults from <code>spark.executor.cores</code> and can be set
+                            independently with <code>spark.kubernetes.executor.request.cores</code> (fractional
+                            allowed), which does <strong>not</strong> change the number of concurrent tasks (that stays
+                            <code>spark.executor.cores</code>). A CPU <strong>limit</strong>
+                            (<code>spark.kubernetes.executor.limit.cores</code>) is unset by default; hard CPU limits
+                            can introduce CFS throttling that hurts latency-sensitive tasks, so many teams set requests
+                            without limits and rely on quotas.</li>
+                        <li><strong>Overhead factor:</strong> 0.10 for JVM jobs, <strong>0.40 for PySpark/R</strong>
+                            (§5).</li>
+                        <li><strong>Pod ramp-up:</strong> <code>spark.kubernetes.allocation.batch.size</code> (default
+                            5) and <code>batch.delay</code> (1 s) throttle how fast executor pods are requested, which
+                            can make a 500-executor start take minutes; raise the batch size for large applications
+                            (watching API-server load).</li>
+                        <li><strong>Ephemeral storage:</strong> shuffle spill goes to local directories backed by
+                            <code>emptyDir</code> on node disk (or <code>tmpfs</code> if
+                            <code>spark.kubernetes.local.dirs.tmpfs=true</code>, which counts against memory). Pods
+                            exceeding node <strong>ephemeral-storage</strong> limits are <strong>evicted</strong>, so
+                            size ephemeral-storage requests/limits for shuffle-heavy jobs or mount dedicated volumes
+                            (hostPath/NVMe, PVC) through <code>spark.kubernetes.executor.volumes.*</code>.</li>
+                        <li><strong>Pod templates</strong> (<code>spark.kubernetes.driver.podTemplateFile</code>,
+                            <code>spark.kubernetes.executor.podTemplateFile</code>) for node selectors, tolerations,
+                            affinity, priority class, sidecars, security context.</li>
+                        <li><strong>Scheduling:</strong> gang scheduling via Volcano/YuniKorn avoids partial-start
+                            deadlocks across competing applications. Use <strong>PodDisruptionBudgets</strong> and
+                            priority classes to protect critical drivers.</li>
+                        <li><strong>Node autoscaling:</strong> dynamic allocation requests pods; the autoscaler
+                            provisions nodes; <strong>node boot time becomes part of your ramp-up</strong>.
+                            Over-provisioning ("pause pods"), warm pools, or a higher <code>minExecutors</code> can hide
+                            it.</li>
+                        <li><strong>Shuffle durability:</strong> no external shuffle service by default; use shuffle
+                            tracking, graceful decommissioning, PVC reuse, or a remote shuffle service (fault-tolerance
+                            guide).</li>
+                        <li><strong>Driver pod:</strong> run it via a controller (Job or Spark Operator) with a restart
+                            policy, on stable (non-spot) nodes.</li>
+                        <li><strong>Debugging:</strong> <code>spark.kubernetes.executor.deleteOnTermination=false</code>
+                            keeps failed executor pods for inspection (clean up afterwards).</li>
+                    </ul>
+                    <hr />
+                    <h2 id="14-standalone-specifics-optional-platform-reference">14. Standalone Specifics (Optional
+                        Platform Reference)</h2>
+                    <ul>
+                        <li>If <code>spark.executor.cores</code> is <strong>not set</strong>, each application gets
+                            <strong>one executor per worker using all of that worker's cores</strong>; setting it allows
+                            multiple executors per worker and finer packing.</li>
+                        <li><code>spark.deploy.spreadOut</code> (default <code>true</code>) spreads an application's
+                            executors across workers (good for data locality and I/O), while <code>false</code> packs
+                            them onto few workers (good for consolidation).</li>
+                        <li>Worker capacity comes from <code>SPARK_WORKER_CORES</code> and
+                            <code>SPARK_WORKER_MEMORY</code>; an application's total share is capped by
+                            <code>spark.cores.max</code>.</li>
+                        <li>Applications are scheduled FIFO between each other by default; one large application can
+                            monopolize the cluster without <code>spark.cores.max</code>.</li>
+                        <li>Master HA (ZooKeeper/filesystem recovery) is covered in the fault-tolerance guide.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="15-storage-network-and-local-disk">15. Storage, Network, and Local Disk</h2>
+                    <ul>
+                        <li><strong>Local disk drives shuffle and spill.</strong> <code>spark.local.dir</code> accepts a
+                            comma-separated list of directories; point them at <strong>fast local SSD/NVMe</strong>,
+                            spread over multiple disks, and never at a small root/OS volume. (On YARN it's overridden by
+                            the NodeManager's local dirs; on Standalone by <code>SPARK_LOCAL_DIRS</code>; on Kubernetes
+                            use volumes as in §13.) A full local disk is a classic "no space left on device" failure.
+                        </li>
+                        <li><strong>Shuffle-heavy jobs are network- and disk-bound.</strong> Choose instance types with
+                            adequate network bandwidth and local NVMe; on the cloud, "network-optimized" or
+                            storage-optimized instances often beat simply adding cores.</li>
+                        <li><strong>Disaggregated storage:</strong> object-store reads have different throughput/latency
+                            characteristics than HDFS — request-rate limits, listing costs, and no data locality. More
+                            executors can push you into throttling rather than speed.</li>
+                        <li><strong>Co-located vs. disaggregated shuffle:</strong> remote shuffle services decouple
+                            shuffle from executor lifetime (aiding elasticity and spot use) at the price of extra
+                            infrastructure.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="16-gc-and-jvm-settings">16. GC and JVM Settings</h2>
+                    <ul>
+                        <li><strong>G1</strong> is the default collector on modern JVMs (Spark 4 targets Java 17+) and a
+                            good default for heaps of ~8–32 GB. Frequent or long GC pauses show as high <strong>GC
+                                Time</strong> in the Executors tab (a common alarm threshold is GC time above roughly 10
+                            % of task time).</li>
+                        <li><strong>Fix causes before flags:</strong> too-large partitions, caching too much, skew, and
+                            too many concurrent tasks per heap drive GC more than collector settings do. Reducing cores
+                            per executor or increasing partitions often beats tuning flags.</li>
+                        <li>Set JVM options via <strong><code>spark.executor.extraJavaOptions</code></strong> /
+                            <code>spark.driver.extraJavaOptions</code>. You cannot set heap size (<code>-Xmx</code>)
+                            there; use <code>spark.executor.memory</code>. For GC logs on JDK 9+ use unified logging
+                            (<code>-Xlog:gc*</code>), not the old <code>-XX:+PrintGCDetails</code> flags (which only
+                            apply to Java 8).</li>
+                        <li><strong>Off-heap</strong> (<code>spark.memory.offHeap.enabled</code>) moves eligible
+                            Spark-managed buffers out of the GC-managed heap, reducing GC cost for large working sets;
+                            remember it is <em>additive</em> to the container size (§5).</li>
+                        <li><strong>Executor size vs. GC:</strong> this is one more reason to prefer more, smaller (≤32
+                            GB) executors over giant ones.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="17-gpus-custom-resources-and-stage-level-scheduling">17. GPUs, Custom Resources, and
+                        Stage-Level Scheduling</h2>
+                    <p><strong>Accelerator-aware scheduling (Spark 3.0+).</strong> Request GPUs (or other resources)
+                        with <code>spark.executor.resource.gpu.amount</code> and
+                        <code>spark.task.resource.gpu.amount</code>, plus a <code>discoveryScript</code> for the
+                        executor to find devices. The scheduler then places tasks only where the required resource is
+                        free. Supported on YARN, Kubernetes, and Standalone with the relevant setup (GPU nodes/labels,
+                        device plugins).</p>
+                    <p>Different stages in one application may need different resources. A CPU-heavy stage may need more
+                        cores, while an aggregation may need more memory or a training stage may need GPUs. Spark
+                        ResourceProfiles let an RDD stage request a different resource layout. Build a profile with
+                        <code>ResourceProfileBuilder</code> and attach it with <code>rdd.withResources(profile)</code>.
+                        Support depends on the Spark version and cluster manager. Profile conflicts are also affected by
+                        <code>spark.scheduler.resource.profileMergeConflicts</code>, so verify the behavior before using
+                        this feature in production.</p>
+                    <hr />
+                    <h2 id="18-cloud-autoscaling-and-cost">18. Cloud, Autoscaling, and Cost</h2>
+                    <p><strong>Instance selection</strong></p>
+                    <ul>
+                        <li><strong>Memory-optimized</strong> (high GB/core): shuffle-, join-, and cache-heavy
+                            workloads.</li>
+                        <li><strong>Compute-optimized:</strong> CPU-bound transformations with small working sets.</li>
+                        <li><strong>Storage-optimized (NVMe):</strong> shuffle- and spill-heavy jobs.</li>
+                        <li>Avoid very small instances (fixed per-node overhead) and very large ones (blast radius, GC,
+                            compressed-pointer limits).</li>
+                    </ul>
+                    <p><strong>Autoscaling.</strong> Managed offerings (EMR managed scaling, Dataproc autoscaling
+                        policies, platform autoscalers) and Kubernetes node autoscalers add/remove nodes based on
+                        pending demand. Interplay with Spark: dynamic allocation requests executors → the platform adds
+                        nodes (minutes) → executors start. Use <code>minExecutors</code>/warm capacity for
+                        latency-sensitive jobs, and make sure scale-in doesn't remove nodes holding needed shuffle data
+                        (decommissioning, shuffle tracking, or remote shuffle).</p>
+                    <p><strong>Cost levers</strong></p>
+                    <ul>
+                        <li><strong>Right-size</strong> (§20) before scaling out: over-provisioned memory and cores are
+                            the largest hidden waste.</li>
+                        <li><strong>Spot/preemptible</strong> for executors, on-demand for drivers and critical state
+                            (fault-tolerance guide covers decommissioning).</li>
+                        <li><strong>Shorter runtime ≠ lower cost.</strong> Optimize cost = core-hours (and storage/IO),
+                            not just wall time; a job that scales poorly can be cheaper on fewer cores.</li>
+                        <li><strong>Idle cost:</strong> long-lived interactive clusters idle most of the day; use
+                            auto-termination, dynamic allocation with sensible idle timeouts, or serverless/ephemeral
+                            job clusters.</li>
+                        <li><strong>Data layout wins cost too:</strong> better partitioning, file formats, and pruning
+                            reduce the cores needed (performance-tuning guide).</li>
+                    </ul>
+                    <hr />
+                    <h2 id="19-workload-shapes-starting-points">19. Workload Shapes: Starting Points</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Workload</th>
+                                    <th>Characteristics</th>
+                                    <th>Resource shape to start from</th>
+                                    <th>Watch for</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Large scan/ETL</strong></td>
+                                    <td>Wide scans, simple transforms, writes</td>
+                                    <td>Moderate memory/core, many executors, dynamic allocation, ~128 MB partitions
+                                    </td>
+                                    <td>Small files, scan throttling on object stores, driver listing time</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Shuffle-heavy joins/aggregations</strong></td>
+                                    <td>Large shuffles, spill risk</td>
+                                    <td>Higher memory/core (≥6–8 GB), fast local NVMe, enough partitions, AQE on</td>
+                                    <td>Spill, skew, local disk exhaustion, FetchFailed</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Cache/ML-iterative</strong></td>
+                                    <td>Reused datasets, iteration</td>
+                                    <td>More memory/executor, storage-friendly levels, possibly fewer larger executors,
+                                        checkpoints for lineage</td>
+                                    <td>Eviction, GC, cached-executor idle timeouts</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>PySpark/UDF-heavy</strong></td>
+                                    <td>Python workers dominate non-heap memory</td>
+                                    <td>Higher overhead (0.3–0.4 factor or explicit <code>pyspark.memory</code>), fewer
+                                        cores per executor</td>
+                                    <td>Container kills, per-worker memory</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Structured Streaming (stateful)</strong></td>
+                                    <td>Always-on, state in executors</td>
+                                    <td>Right-sized <strong>static</strong> allocation, stable executors, RocksDB for
+                                        large state, headroom for catch-up</td>
+                                    <td>State reloads on churn, GC, shuffle-partition count fixed at first start</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Interactive/notebook/ad-hoc SQL</strong></td>
+                                    <td>Bursty, idle gaps</td>
+                                    <td>Dynamic allocation with <code>minExecutors</code>, FAIR pools, auto-termination
+                                    </td>
+                                    <td>Idle cost, noisy neighbors, driver memory from large <code>collect</code>s</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>GPU/ML training</strong></td>
+                                    <td>Accelerators, few big tasks</td>
+                                    <td>Stage-level resource profiles, <code>task.resource.gpu.amount</code>, large
+                                        driver for coordination</td>
+                                    <td>GPU idle time, data loading bottlenecks</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <hr />
+                    <h2 id="20-observability-and-the-right-sizing-loop">20. Observability and the Right-Sizing Loop</h2>
+                    <p><strong>Where to look</strong></p>
+                    <ul>
+                        <li><strong>Executors tab:</strong> active tasks vs. cores (utilization), memory used, GC time,
+                            shuffle read/write, failed tasks, and (in recent versions) peak memory metrics per executor.
+                        </li>
+                        <li><strong>Stages tab:</strong> task duration distribution (skew/stragglers), spill
+                            (memory/disk), shuffle read size, scheduler delay.</li>
+                        <li><strong>Executor metrics:</strong> enable
+                            <code>spark.eventLog.logStageExecutorMetrics=true</code> to record per-stage peaks (heap,
+                            off-heap, process-tree memory) into event logs; process-tree metrics
+                            (<code>spark.executor.processTreeMetrics.enabled</code>) expose real container memory, which
+                            is exactly what overhead sizing needs.</li>
+                        <li><strong>History Server</strong> to compare runs; <strong>metrics sinks</strong>
+                            (Prometheus/Graphite) for trends; cluster-manager views for pending vs. granted resources
+                            and queue wait.</li>
+                    </ul>
+                    <p><strong>The loop</strong></p>
+                    <ol>
+                        <li><strong>Baseline:</strong> run with a reasonable shape from §4–§7; record runtime,
+                            core-hours, GC %, spill, utilization, failures.</li>
+                        <li><strong>Classify the bottleneck:</strong> idle cores (parallelism), spill/GC/OOM (memory per
+                            task), uniform slowness at high utilization (need more compute or better code), a few long
+                            tasks (skew), long gaps between stages (driver or scheduling).</li>
+                        <li><strong>Change one dimension:</strong> partitions, cores per executor, memory, executor
+                            count, or driver size.</li>
+                        <li><strong>Re-measure</strong> and keep the change only if the targeted metric improved without
+                            hurting cost.</li>
+                        <li><strong>Right-size to observed peaks</strong> plus margin (peak heap and overhead from
+                            executor metrics), not to worst-case guesses.</li>
+                        <li><strong>Re-check periodically</strong> as data volume grows; an allocation tuned for last
+                            year's data silently degrades.</li>
+                    </ol>
+                    <hr />
+                    <h2 id="21-configuration-reference-look-up-what-your-runtime-needs">21. Configuration Reference
+                        (Look Up What Your Runtime Needs)</h2>
+                    <p>Use this table as a navigation aid, not a memorization list. Learn the small set of settings that
+                        control resource requests, task concurrency, dynamic allocation, and memory accounting; look up
+                        the exact defaults and platform-specific switches in the deployed Spark distribution.</p>
+                    <p><strong>Executor and driver sizing</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Config</th>
+                                    <th>Default</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>spark.executor.instances</code></td>
+                                    <td>2 (YARN)</td>
+                                    <td>Static executor count</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.cores</code></td>
+                                    <td>1 on YARN/K8s; all worker cores on Standalone (if unset)</td>
+                                    <td>Cores (task slots) per executor</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.memory</code></td>
+                                    <td>1g</td>
+                                    <td>Executor JVM heap</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.memoryOverhead</code></td>
+                                    <td>Minimum plus factor-derived value; platform/version dependent</td>
+                                    <td>Non-heap/container memory per executor; explicit value overrides the factor</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.memoryOverheadFactor</code></td>
+                                    <td>0.10 usual JVM; 0.40 non-JVM Kubernetes in current docs</td>
+                                    <td>Overhead fraction; inspect target runtime/manager</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.memory.offHeap.size</code></td>
+                                    <td>0</td>
+                                    <td>Off-heap pool (additive to the container)</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.pyspark.memory</code></td>
+                                    <td>unset</td>
+                                    <td>Executor-wide Python worker budget (added to YARN/Kubernetes resource requests
+                                        when set; divided across concurrent task capacity in Spark 4.3)</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.driver.memory</code> / <code>spark.driver.cores</code></td>
+                                    <td>1g / 1</td>
+                                    <td>Driver heap and cores</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.driver.memoryOverhead</code> / <code>...Factor</code></td>
+                                    <td>Minimum plus factor-derived value; factor is typically 0.10 and 0.40 for non-JVM
+                                        Kubernetes</td>
+                                    <td>Driver non-heap/container memory; verify target manager/version</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.driver.maxResultSize</code></td>
+                                    <td>1g</td>
+                                    <td>Cap on collected results</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.task.cpus</code></td>
+                                    <td>1</td>
+                                    <td>Cores reserved per task</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.memory.fraction</code> / <code>spark.memory.storageFraction</code>
+                                    </td>
+                                    <td>0.6 / 0.5</td>
+                                    <td>Unified memory split</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Dynamic allocation</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Config</th>
+                                    <th>Default</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>spark.dynamicAllocation.enabled</code></td>
+                                    <td>false</td>
+                                    <td>Enable elastic scaling</td>
+                                </tr>
+                                <tr>
+                                    <td><code>...minExecutors</code> / <code>maxExecutors</code> /
+                                        <code>initialExecutors</code></td>
+                                    <td>0 / ∞ / <code>minExecutors</code></td>
+                                    <td>Bounds</td>
+                                </tr>
+                                <tr>
+                                    <td><code>...executorAllocationRatio</code></td>
+                                    <td>1.0</td>
+                                    <td>Scale executor requests relative to pending work</td>
+                                </tr>
+                                <tr>
+                                    <td><code>...schedulerBacklogTimeout</code> /
+                                        <code>sustainedSchedulerBacklogTimeout</code></td>
+                                    <td>1s / same</td>
+                                    <td>Scale-up triggers</td>
+                                </tr>
+                                <tr>
+                                    <td><code>...executorIdleTimeout</code> / <code>cachedExecutorIdleTimeout</code>
+                                    </td>
+                                    <td>60s / ∞</td>
+                                    <td>Scale-down triggers</td>
+                                </tr>
+                                <tr>
+                                    <td><code>...shuffleTracking.enabled</code> / <code>shuffleTracking.timeout</code>
+                                    </td>
+                                    <td>true when DA on and no ESS (3.4+) / ∞</td>
+                                    <td>Keep executors that hold needed shuffle data</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.shuffle.service.enabled</code></td>
+                                    <td>false</td>
+                                    <td>External shuffle service</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Scheduling and locality</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Config</th>
+                                    <th>Default</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>spark.scheduler.mode</code></td>
+                                    <td>FIFO</td>
+                                    <td>Intra-application scheduling (<code>FAIR</code> for pools)</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.scheduler.pool</code> / <code>spark.scheduler.allocation.file</code>
+                                    </td>
+                                    <td>unset</td>
+                                    <td>FAIR pool assignment and definition</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.locality.wait</code></td>
+                                    <td>3s</td>
+                                    <td>Wait for data-local slots before degrading locality</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.speculation</code></td>
+                                    <td>false</td>
+                                    <td>Speculative duplicates (see fault-tolerance guide for defaults by version)</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.scheduler.listenerbus.eventqueue.capacity</code></td>
+                                    <td>10000</td>
+                                    <td>Listener event queue; drops events when the driver is overwhelmed</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.ui.retainedJobs</code> / <code>retainedStages</code> /
+                                        <code>retainedTasks</code></td>
+                                    <td>1000 / 1000 / 100000</td>
+                                    <td>UI history kept in driver memory</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Cluster-manager specific</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Config</th>
+                                    <th>Default</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>spark.yarn.queue</code></td>
+                                    <td><code>default</code></td>
+                                    <td>YARN queue</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.yarn.executor.nodeLabelExpression</code> /
+                                        <code>spark.yarn.am.nodeLabelExpression</code></td>
+                                    <td>unset</td>
+                                    <td>Node-label placement</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.yarn.maxAppAttempts</code></td>
+                                    <td>RM <code>am.max-attempts</code></td>
+                                    <td>Application attempts</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.kubernetes.executor.request.cores</code></td>
+                                    <td>unset (uses <code>spark.executor.cores</code>)</td>
+                                    <td>Executor pod CPU request</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.kubernetes.executor.limit.cores</code></td>
+                                    <td>unset</td>
+                                    <td>Executor pod CPU limit</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.kubernetes.allocation.batch.size</code> / <code>batch.delay</code>
+                                    </td>
+                                    <td>5 / 1s</td>
+                                    <td>Executor pod request pacing</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.kubernetes.local.dirs.tmpfs</code></td>
+                                    <td>false</td>
+                                    <td>Back scratch dirs with RAM (counts against memory)</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.kubernetes.executor.deleteOnTermination</code></td>
+                                    <td>true</td>
+                                    <td>Delete executor pods when they end</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.cores.max</code> (Standalone)</td>
+                                    <td>unset</td>
+                                    <td>Cap on total cores per application</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.deploy.spreadOut</code> (Standalone master)</td>
+                                    <td>true</td>
+                                    <td>Spread vs. pack executors</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>GPUs and profiles</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Config</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>spark.executor.resource.gpu.amount</code> /
+                                        <code>spark.task.resource.gpu.amount</code></td>
+                                    <td>GPUs per executor / per task</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.resource.gpu.discoveryScript</code></td>
+                                    <td>Script to discover devices</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.scheduler.resource.profileMergeConflicts</code></td>
+                                    <td>Behavior when stage-level profiles conflict</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>Observability</strong></p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Config</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>spark.eventLog.enabled</code> /
+                                        <code>spark.eventLog.logStageExecutorMetrics</code></td>
+                                    <td>Persist events and per-stage executor peaks</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.processTreeMetrics.enabled</code></td>
+                                    <td>Collect process-tree memory metrics</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.metrics.conf</code></td>
+                                    <td>Export metrics to external sinks</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <hr />
+                    <h2 id="22-failure-and-inefficiency-patterns">22. Failure and Inefficiency Patterns</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Symptom</th>
+                                    <th>Likely cause</th>
+                                    <th>Check / fix</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Executors never start, or the application waits forever</td>
+                                    <td>Request exceeds node/queue/namespace capacity (container larger than
+                                        <code>maximum-allocation-mb</code>, pod larger than any node, quota exhausted)
+                                    </td>
+                                    <td>Recompute the request (§5); compare to node allocatable, queue limits</td>
+                                </tr>
+                                <tr>
+                                    <td>Executor killed: "exceeding memory limits" / <code>OOMKilled</code></td>
+                                    <td>Overhead too small (native, Python, off-heap)</td>
+                                    <td><code>memoryOverhead</code>/factor, <code>pyspark.memory</code>; keep off-heap
+                                        and PySpark in the budget</td>
+                                </tr>
+                                <tr>
+                                    <td>Low active-task count, idle cores</td>
+                                    <td>Too few partitions, or skew</td>
+                                    <td>Partitioning guide; raise partitions; check task duration spread</td>
+                                </tr>
+                                <tr>
+                                    <td>Spill and high GC, tasks slow</td>
+                                    <td>Memory per task too small</td>
+                                    <td>More partitions, fewer cores per executor, more memory, off-heap</td>
+                                </tr>
+                                <tr>
+                                    <td>Runtime stops improving as executors are added</td>
+                                    <td>Non-compute bottleneck (skew, shuffle, driver, storage throttling) or over-fat
+                                        executors</td>
+                                    <td>Efficiency metric (§7); fix the bottleneck; consider smaller executors</td>
+                                </tr>
+                                <tr>
+                                    <td>Throughput plateau with very large executors</td>
+                                    <td>I/O contention, GC, lock overhead</td>
+                                    <td>~4–5 cores per executor; keep heap &lt; ~32 GB</td>
+                                </tr>
+                                <tr>
+                                    <td>Long gaps between stages; "scheduler delay" high</td>
+                                    <td>Driver starved or too many tiny tasks</td>
+                                    <td>Driver cores/memory; fewer, larger tasks; UI retention</td>
+                                </tr>
+                                <tr>
+                                    <td>Dynamic allocation scale-down causes <code>FetchFailed</code></td>
+                                    <td>No shuffle service or shuffle tracking</td>
+                                    <td>Enable one; check version defaults</td>
+                                </tr>
+                                <tr>
+                                    <td>Jobs slow to ramp up on Kubernetes</td>
+                                    <td>Pod pacing and node boot time</td>
+                                    <td>Raise <code>allocation.batch.size</code>; warm capacity; higher
+                                        <code>minExecutors</code></td>
+                                </tr>
+                                <tr>
+                                    <td>Pods evicted for ephemeral storage</td>
+                                    <td>Shuffle spill exceeds node/pod ephemeral-storage</td>
+                                    <td>Larger limits, dedicated volumes, fix skew/spill</td>
+                                </tr>
+                                <tr>
+                                    <td>Several applications all hang waiting for executors</td>
+                                    <td>Drivers hold resources while executors can't be scheduled (AM share exhausted,
+                                        no gang scheduling)</td>
+                                    <td><code>maximum-am-resource-percent</code>, gang scheduling (Volcano/YuniKorn),
+                                        admission control</td>
+                                </tr>
+                                <tr>
+                                    <td>One application monopolizes a shared cluster</td>
+                                    <td>No hard cluster-manager quota</td>
+                                    <td>Queues/ResourceQuotas; <code>spark.cores.max</code>; <code>maxExecutors</code>
+                                        as a courtesy cap only</td>
+                                </tr>
+                                <tr>
+                                    <td><code>spark.executor.cores</code> has no effect on YARN CPU use</td>
+                                    <td><code>DefaultResourceCalculator</code> is memory-only</td>
+                                    <td><code>DominantResourceCalculator</code>, CPU cgroups</td>
+                                </tr>
+                                <tr>
+                                    <td>Cost much higher than expected for modest data</td>
+                                    <td>Over-provisioned memory/cores, idle long-lived clusters, no auto-termination
+                                    </td>
+                                    <td>Right-size from peaks; dynamic allocation; ephemeral clusters</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <hr />
+                    <h2 id="23-anti-patterns">23. Anti-Patterns</h2>
+                    <ul>
+                        <li><strong>"Max everything."</strong> Giving every job the biggest executors and most cores
+                            hides inefficiency, inflates cost, and increases GC and blast radius.</li>
+                        <li><strong>Copying configs between workloads or clusters</strong> without re-deriving them from
+                            node shape and data size.</li>
+                        <li><strong>1-core executors everywhere</strong> (duplicated overhead, no sharing) or
+                            <strong>one giant executor per node</strong> (GC, compressed-pointer loss, plateau).</li>
+                        <li><strong>Ignoring overhead</strong>: sizing <code>spark.executor.memory</code> to the
+                            container and wondering about kills.</li>
+                        <li><strong>Heap above ~32 GB</strong> as a "more memory is better" reflex.</li>
+                        <li><strong>Fixing skew with more executors.</strong></li>
+                        <li><strong>Dynamic allocation without shuffle durability</strong>, or on stateful streaming.
+                        </li>
+                        <li><strong>Driver on spot capacity</strong> or left at default size for a large job.</li>
+                        <li><strong>Relying on application-level caps</strong> (<code>maxExecutors</code>) for isolation
+                            on a shared cluster.</li>
+                        <li><strong>Never revisiting allocation</strong> as data grows.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="24-tuning-checklist">24. Tuning Checklist</h2>
+                    <p><strong>Shape</strong></p>
+                    <ul>
+                        <li>Executors sized by method: reserve node headroom → ~4–5 cores/executor → derive count →
+                            derive memory → subtract overhead.</li>
+                        <li>Heap below ~32 GB; more executors per node rather than bigger ones.</li>
+                        <li>Container/pod request computed as heap + overhead + off-heap + PySpark and fits node, queue,
+                            and quota limits (with YARN rounding in mind).</li>
+                        <li>PySpark/R jobs have measured non-JVM overhead; if <code>pyspark.memory</code> is configured,
+                            verify platform enforcement and per-task-slot allocation (Spark 4.3+).</li>
+                        <li>Driver sized for broadcasts, task count, result size, and UI retention; on stable capacity;
+                            budgeted in cluster mode.</li>
+                    </ul>
+                    <p><strong>Parallelism and memory per task</strong></p>
+                    <ul>
+                        <li>Partition counts give 2–4 tasks per core and ~100–200 MB partitions.</li>
+                        <li>Approximate average usable execution/storage memory per concurrent task
+                            (<code>≈ (heap − 0.3 GB) × 0.6 ÷ task slots</code>) covers the working set, or partitions
+                            are made smaller; the Unified Memory Manager shares this pool dynamically, so this is not a
+                            per-task reservation.</li>
+                        <li>Locality wait considered for object-store workloads.</li>
+                    </ul>
+                    <p><strong>Elasticity and scheduling</strong></p>
+                    <ul>
+                        <li>Dynamic allocation used only where workload varies, with shuffle service or shuffle tracking
+                            in place; bounds (<code>min/max/initial</code>) set deliberately.</li>
+                        <li>FAIR scheduling/pools for concurrent jobs in one application.</li>
+                        <li>Hard quotas (queues/namespace quotas) enforced by the cluster manager; AM/driver share and
+                            gang scheduling considered.</li>
+                    </ul>
+                    <p><strong>Infrastructure</strong></p>
+                    <ul>
+                        <li><code>spark.local.dir</code>/volumes on fast, large local disks; ephemeral-storage limits
+                            sized on Kubernetes.</li>
+                        <li>Instance family matched to workload (memory, compute, NVMe, network).</li>
+                        <li>Autoscaler behavior (boot time, scale-in) accounted for; spot used with decommissioning.
+                        </li>
+                    </ul>
+                    <p><strong>Validation</strong></p>
+                    <ul>
+                        <li>Right-sizing loop run on real data; peak memory metrics collected; GC time and spill
+                            reviewed.</li>
+                        <li>Efficiency tracked as cores are added; scaling stops where non-compute bottlenecks begin.
+                        </li>
+                        <li>Allocation reviewed periodically as data and workloads change.</li>
+                    </ul>
+                    <hr />
+                    <h2 id="25-a-concise-mental-model">25. A Concise Mental Model</h2>
+                    <ul>
+                        <li><strong>The cluster manager decides what Spark can have; Spark's configs decide how to ask
+                                for it and how to shape it.</strong></li>
+                        <li><strong>A request is bigger than <code>spark.executor.memory</code></strong>: heap +
+                            overhead + off-heap + PySpark. Most "killed" and "won't start" problems come from forgetting
+                            this.</li>
+                        <li><strong>Executor size is a three-way trade-off</strong> (cores, memory, count). Fat
+                            executors pay in GC, contention, and blast radius (and lose compressed pointers past ~32
+                            GB); thin executors pay in duplicated overhead and lost sharing.</li>
+                        <li><strong>Allocation, parallelism, and memory per task must agree.</strong> Tasks ÷ cores
+                            gives waves; heap × 0.6 ÷ cores gives per-task memory. Fix the one that's actually wrong.
+                        </li>
+                        <li><strong>Scaling has limits.</strong> Skew, shuffle, driver work, and storage throttling cap
+                            speedup; watch efficiency and stop adding cores when it falls.</li>
+                        <li><strong>Dynamic allocation is elasticity bolted onto a shuffle-durability problem.</strong>
+                            It needs a shuffle service or shuffle tracking, and it suits variable batch and interactive
+                            work better than stateful streaming.</li>
+                        <li><strong>Isolation is enforced by the cluster manager</strong>, not by cooperative
+                            application settings.</li>
+                        <li><strong>Measure, change one thing, re-measure.</strong> Right-size to observed peaks, and
+                            revisit as data grows.</li>
+                    </ul>
+                    <h2 id="26-version-and-deployment-guardrails">26. Version and Deployment Guardrails</h2>
+                    <ul>
+                        <li><code>spark.executor.memoryOverheadFactor</code>, its minimum, and driver equivalents are
+                            version- and cluster-manager-sensitive. Current Spark documentation lists a higher default
+                            factor for non-JVM Kubernetes jobs than for the usual JVM workload.</li>
+                        <li>Executor container sizing is not identical across YARN, Kubernetes, and Standalone;
+                            explicitly add off-heap and separately configured PySpark memory where required by the
+                            target manager.</li>
+                        <li>A high executor heap is not always the best fix. More cores per executor increase concurrent
+                            task and Python-worker memory pressure; fewer cores per executor may improve isolation at
+                            the cost of more JVMs and scheduling overhead.</li>
+                        <li>Confirm the final executor request in the cluster manager rather than relying solely on
+                            arithmetic in an interview answer.</li>
+                    </ul>
+                </article>
+                <nav aria-label="Guide pagination" class="bottom-nav"><a class="prev"
+                        href="09-Fault-Tolerance.html"><small>← Previous guide</small><strong>Apache Spark Fault
+                            Tolerance and Reliable Data Pipelines</strong></a><a class="next"
+                        href="11-Debugging-Monitoring.html"><small>Next guide →</small><strong>Spark Debugging &amp;
+                            Monitoring: The Complete Guide</strong></a></nav>
+            </div>
+        </main>
+    </div>
+    <script defer="" src="../assets/app.js"></script>
+</body>
+
+</html>
