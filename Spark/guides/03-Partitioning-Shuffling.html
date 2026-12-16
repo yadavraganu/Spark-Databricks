@@ -336,9 +336,9 @@
     R1["Sum Pune amounts"]
     R2["Sum Mumbai amounts"]
   end
-  M1 -->|"Pune rows"| P1
-  M1 -->|"Mumbai rows"| P2
-  M2 -->|"Pune rows"| P1
+  M1 -->|Pune rows| P1
+  M1 -->|Mumbai rows| P2
+  M2 -->|Pune rows| P1
   P1 --> R1
   P2 --> R2
 </pre>
@@ -347,6 +347,10 @@
                     <p>Suppose two input partitions contain <code>(Pune, 100)</code>, <code>(Mumbai, 200)</code>, <code>(Pune, 50)</code>, and <code>(Mumbai, 70)</code>. The Pune rows may start on different executors. To calculate one total per city, Spark must bring the Pune values together and do the same for Mumbai.</p>
                     <pre><code class="language-python">from pyspark.sql import functions as F
 
+df = spark.createDataFrame(
+    [("Pune", 100), ("Mumbai", 200), ("Pune", 50), ("Mumbai", 70)],
+    ["city", "amount"]
+)
 totals = df.groupBy("city").agg(F.sum("amount").alias("total"))
 totals.explain("formatted")
 totals.show()</code></pre>
