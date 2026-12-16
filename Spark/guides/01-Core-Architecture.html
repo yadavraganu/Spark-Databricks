@@ -101,23 +101,34 @@
                                           tasks to executor processes running across a cluster, moves data between them
                                           when necessary (shuffles), and recovers from failures by recomputing lost
                                           pieces.</p>
-                                   <pre><code>                         ┌──────────────────────────────────────────────┐
-  your code ──────────►  │                 DRIVER (JVM)                 │
- (PySpark/Scala/SQL)     │  SparkSession/SparkContext                   │
-                         │  DAGScheduler → TaskScheduler → Backend      │
-                         │  BlockManagerMaster, MapOutputTracker, UI ...│
-                         └───────────┬──────────────────────────────────┘
-                                     │ asks for resources / sends tasks (RPC)
-                      ┌──────────────▼──────────────┐
-                      │       CLUSTER MANAGER       │   Standalone | YARN | Kubernetes
-                      └──────────────┬──────────────┘   (launches executor processes)
-          ┌──────────────────────────┼──────────────────────────┐
-   ┌──────▼───────┐           ┌──────▼───────┐           ┌──────▼───────┐
-   │ EXECUTOR JVM │◄─shuffle─►│ EXECUTOR JVM │◄─shuffle─►│ EXECUTOR JVM │
-   │ tasks, cache │           │ tasks, cache │           │ tasks, cache │
-   │ BlockManager │           │ BlockManager │           │ BlockManager │
-   └──────────────┘           └──────────────┘           └──────────────┘
-</code></pre>
+                                   
+                                   <pre class="mermaid">flowchart TB
+  subgraph Driver["Driver process"]
+    App["PySpark or SQL program"] --> Session["SparkSession / SparkContext"]
+    Session --> DAG["DAG scheduler creates stages"]
+    DAG --> Tasks["Task scheduler launches tasks"]
+  end
+  Manager["Cluster manager allocates resources"]
+  subgraph Executors["Executor processes"]
+    E1["Executor 1: tasks and cached blocks"]
+    E2["Executor 2: tasks and cached blocks"]
+  end
+  Manager --> E1
+  Manager --> E2
+  Tasks --> E1
+  Tasks --> E2
+  E1 <-->|"Shuffle data when required"| E2
+</pre>
+                                   <p><strong>How to read this diagram:</strong> the driver plans and coordinates work. The cluster manager starts executor processes. The task scheduler sends tasks to available executors, and executors exchange shuffle data when an operation needs records regrouped across partitions.</p>
+                                   <h3>Follow one Spark action step by step</h3>
+                                   <ol>
+                                     <li><strong>You define transformations.</strong> For example, filter orders and group them by city. Spark records the operations as a plan; it does not immediately process every row.</li>
+                                     <li><strong>An action starts execution.</strong> A call such as <code>count()</code>, <code>show()</code>, or a write asks Spark to run the plan.</li>
+                                     <li><strong>The DAG scheduler creates stages.</strong> It can pipeline narrow operations together and creates a stage boundary when data must be shuffled.</li>
+                                     <li><strong>The task scheduler launches tasks.</strong> Each task processes a partition of the stage input on an executor.</li>
+                                     <li><strong>Executors do the work.</strong> They read, transform, aggregate, cache, or write their assigned data, then report task status to the driver.</li>
+                                   </ol>
+
                                    <p>Three roles, one rule of thumb: <strong>the driver plans and coordinates,
                                                  executors compute and hold data, the cluster manager provides and
                                                  tracks resources.</strong> Everything else in this guide elaborates how
