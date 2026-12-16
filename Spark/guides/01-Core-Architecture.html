@@ -117,7 +117,7 @@
   Manager --> E2
   Tasks --> E1
   Tasks --> E2
-  E1 <-->|"Shuffle data when required"| E2
+  E1 <-->|Shuffle data when required| E2
 </pre>
                                    <p><strong>How to read this diagram:</strong> the driver plans and coordinates work. The cluster manager starts executor processes. The task scheduler sends tasks to available executors, and executors exchange shuffle data when an operation needs records regrouped across partitions.</p>
                                    <h3>Follow one Spark action step by step</h3>
