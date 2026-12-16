@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // unavailable (for example, when reading offline), the source remains visible.
   const mermaidNodes=[...document.querySelectorAll('.markdown-body pre.mermaid')];
   if(mermaidNodes.length){
-    import('https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs')
+    import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')
       .then(({default:mermaid})=>{
         mermaid.initialize({
           startOnLoad:false,
