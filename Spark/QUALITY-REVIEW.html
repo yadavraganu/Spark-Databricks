@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+
+<html data-theme="databricks" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#15243a" name="theme-color" />
+    <meta
+        content="Apache Spark Mastery — Data Engineering Guides and Interview Preparation — Apache Spark technical guide"
+        name="description" />
+    <title>Spark Quality Review and Learning Improvements | Apache Spark Guides</title>
+    <link href="assets/theme.css" rel="stylesheet" />
+</head>
+
+<body>
+    <header class="topbar">
+        <button aria-label="Toggle guide navigation" class="mobile-toggle" type="button">☰</button>
+        <a class="brand" href="index.html"><span class="brand-mark">S</span><span class="brand-text">Apache Spark
+                Guides<small>Engineering Field Library</small></span></a>
+        <span class="top-divider"></span><span class="top-context">Quality review · Teaching and diagram improvements</span>
+        <div class="theme-control"><label for="theme-picker">Theme</label><select aria-label="Choose site theme"
+                id="theme-picker">
+                <option value="databricks">Databricks</option>
+                <option value="midnight">Midnight</option>
+                <option value="ocean">Ocean</option>
+                <option value="warm-paper">Warm Paper</option>
+            </select></div>
+    </header>
+    <div class="layout">
+        <aside aria-label="Guide navigation" class="sidebar">
+            <div class="side-kicker">Learning path</div>
+            <div class="search"><input aria-label="Find a guide" placeholder="Find a guide…" type="search" /></div>
+            <details class="guide-nav" open="">
+                <summary>Browse guides<span class="guide-count">15</span></summary>
+                <nav class="nav-list"><a aria-current="page" class="active" href="index.html"><span
+                            class="nav-num">⌂</span><span>Guide Library</span></a><a class=""
+                        href="guides/01-Core-Architecture.html"><span class="nav-num">01</span><span>Apache Spark Core
+                            Architecture</span></a><a class="" href="guides/02-RDDs-DataFrames-Datasets.html"><span
+                            class="nav-num">02</span><span>Spark Programming APIs: RDDs, DataFrames, Datasets, and
+                            PySpark</span></a><a class="" href="guides/03-Partitioning-Shuffling.html"><span
+                            class="nav-num">03</span><span>Spark Partitioning &amp; Shuffling</span></a><a class=""
+                        href="guides/04-Joins.html"><span class="nav-num">04</span><span>Apache Spark Joins: Semantics,
+                            Physical Plans, and Tuning</span></a><a class=""
+                        href="guides/05-Memory-Management.html"><span class="nav-num">05</span><span>Apache Spark Memory
+                            Management: JVM, Python, Native Memory, and State</span></a><a class=""
+                        href="guides/06-Performance-Tuning.html"><span class="nav-num">06</span><span>Apache Spark
+                            Performance Tuning: A Diagnostic, Data, and Code Guide</span></a><a class=""
+                        href="guides/07-Spark-SQL-Catalyst-Internals.html"><span class="nav-num">07</span><span>Spark
+                            SQL and Catalyst Internals: From Logical Plans to Execution</span></a><a class=""
+                        href="guides/08-Structured-Streaming.html"><span class="nav-num">08</span><span>Apache Spark
+                            Structured Streaming: Programming, State, Recovery, and Production</span></a><a class=""
+                        href="guides/09-Fault-Tolerance.html"><span class="nav-num">09</span><span>Apache Spark Fault
+                            Tolerance and Reliable Data Pipelines</span></a><a class=""
+                        href="guides/10-Cluster-Resource-Tuning.html"><span class="nav-num">10</span><span>Spark Cluster
+                            &amp; Resource Tuning: The Complete Guide</span></a><a class=""
+                        href="guides/11-Debugging-Monitoring.html"><span class="nav-num">11</span><span>Spark Debugging
+                            &amp; Monitoring: The Complete Guide</span></a><a class=""
+                        href="guides/12-Architecture-Design-Tradeoffs.html"><span class="nav-num">12</span><span>Spark
+                            Architecture Design and Engineering Trade-offs</span></a><a class=""
+                        href="guides/13-Scenario-Based-System-Design.html"><span class="nav-num">13</span><span>Apache
+                            Spark Scenario-Based System Design for Data Engineer Interviews</span></a><a class=""
+                        href="guides/14-Interview-Question-Bank.html"><span class="nav-num">14</span><span>Apache Spark
+                            Interview Question Bank: Junior to Senior</span></a><a class=""
+                        href="guides/15-Hands-On-Labs-and-Capstone.html"><span class="nav-num">15</span><span>Apache
+                            Spark Hands-on Labs and Capstone</span></a></nav>
+            </details>
+            <div class="empty-search">No matching guides</div>
+            <div class="side-foot">15 technical guides<br />Apache Spark · Data Engineering</div>
+        </aside>
+        <main class="main">
+            <div class="main-inner">
+                <div class="page-kicker">GUIDE LIBRARY</div>
+                <article class="markdown-body">
+                    <h1 id="spark-quality-review-and-learning-improvements">Spark Quality Review and Learning Improvements</h1>
+                    <p><strong>Review date: 16 December 2026.</strong> This page records the learning-design, navigation, HTML, diagram, and lab improvements made to the Spark guide collection. It is designed to sit beside the existing guides, not replace their technical explanations.</p>
+                    <blockquote>
+                        <p><strong>How to use this review:</strong> start with the learning recommendations, then use the guide map to find the topic you are studying. The original 15 guides remain the main curriculum; this page explains how their material is organized and what has been improved.</p>
+                    </blockquote>
+
+                    <h2 id="review-summary">1. Review Summary</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Area</th><th>Finding</th><th>Action</th></tr></thead>
+                            <tbody>
+                                <tr><td>Technical coverage</td><td>The collection covers architecture, APIs, execution, performance, streaming, reliability, operations, and system design.</td><td>Retain the existing depth and section structure.</td></tr>
+                                <tr><td>Learning flow</td><td>Some topics introduce advanced terms before the reader has seen a small worked example.</td><td>Add plain-language explanations, numbered walkthroughs, tiny datasets, and expected observations.</td></tr>
+                                <tr><td>Diagrams</td><td>Some key flows were represented using fixed-width text sketches. They can be difficult to follow on narrow screens.</td><td>Add Mermaid flow diagrams where the movement of data or execution stages matters. Keep source text readable as a fallback.</td></tr>
+                                <tr><td>Navigation</td><td>The landing page and lab portal referenced this quality-review page before it existed.</td><td>Add this page at <code>Spark/QUALITY-REVIEW.html</code> so both links have a real destination.</td></tr>
+                                <tr><td>HTML validity</td><td>Several documents had repeated DOCTYPE declarations.</td><td>Normalize affected documents to one <code>&lt;!DOCTYPE html&gt;</code>.</td></tr>
+                                <tr><td>Guide labels</td><td>Guide 02 displayed some Markdown filenames even though its links opened HTML pages.</td><td>Make the displayed filenames match the actual HTML targets.</td></tr>
+                                <tr><td>Hands-on work</td><td>The labs use realistic Spark concepts but still need learners to interpret plans and outputs deliberately.</td><td>Use the READMEs to explain what to inspect, why it matters, and which observations are environment-dependent.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h2 id="recommended-learning-method">2. Recommended Learning Method</h2>
+                    <p>Do not begin by memorizing configuration names. Start with a small problem, understand the data, and then connect the behavior to Spark's execution model.</p>
+                    <ol>
+                        <li><strong>Understand the question.</strong> Identify what data comes in, what result is needed, and what correctness means.</li>
+                        <li><strong>Use a tiny example.</strong> Work with a few rows that can be checked by eye before considering millions of rows.</li>
+                        <li><strong>Read the code line by line.</strong> Identify which calls are transformations and which call is the action that starts execution.</li>
+                        <li><strong>Predict the result.</strong> Write down the expected rows, counts, or aggregate values before running the code.</li>
+                        <li><strong>Inspect Spark's plan.</strong> Use <code>explain("formatted")</code> to look for scans, filters, exchanges, joins, and aggregates.</li>
+                        <li><strong>Observe the runtime.</strong> Use the Spark UI to compare task duration, shuffle read/write, spill, memory, and executor activity.</li>
+                        <li><strong>Change one thing at a time.</strong> Change a partition count, key distribution, join strategy, or trigger, then verify correctness and measure again.</li>
+                        <li><strong>Explain the failure case.</strong> Ask what happens if a task, executor, driver, source, or sink fails.</li>
+                    </ol>
+
+                    <h2 id="guide-by-guide-learning-path">3. Guide-by-Guide Learning Path</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Guide</th><th>What to learn first</th><th>Then connect it to</th></tr></thead>
+                            <tbody>
+                                <tr><td><a href="guides/01-Core-Architecture.html">01 — Core Architecture</a></td><td>Driver, executors, actions, jobs, stages, and tasks.</td><td>How a single action becomes distributed tasks.</td></tr>
+                                <tr><td><a href="guides/02-RDDs-DataFrames-Datasets.html">02 — RDDs, DataFrames, Datasets</a></td><td>Use a small orders dataset with select, filter, and groupBy.</td><td>Schema, null behavior, windows, UDFs, JDBC, and testing.</td></tr>
+                                <tr><td><a href="guides/03-Partitioning-Shuffling.html">03 — Partitioning &amp; Shuffling</a></td><td>Understand input partitions and why records move.</td><td>Shuffle files, skew, AQE, and small files.</td></tr>
+                                <tr><td><a href="guides/04-Joins.html">04 — Joins</a></td><td>Predict inner and left join results with tiny tables.</td><td>Broadcast, sort-merge, skew, nulls, and cardinality.</td></tr>
+                                <tr><td><a href="guides/05-Memory-Management.html">05 — Memory Management</a></td><td>Separate JVM heap, Python worker, native memory, and overhead.</td><td>Unified memory, spill, caching, and state stores.</td></tr>
+                                <tr><td><a href="guides/06-Performance-Tuning.html">06 — Performance Tuning</a></td><td>Measure a baseline and inspect a formatted plan.</td><td>Pushdown, caching, serialization, and file layout.</td></tr>
+                                <tr><td><a href="guides/07-Spark-SQL-Catalyst-Internals.html">07 — Catalyst Internals</a></td><td>Trace one query through the planning phases.</td><td>Physical operators, code generation, statistics, and AQE.</td></tr>
+                                <tr><td><a href="guides/08-Structured-Streaming.html">08 — Structured Streaming</a></td><td>Separate event time from processing time.</td><td>Watermarks, state, checkpoints, and delivery semantics.</td></tr>
+                                <tr><td><a href="guides/09-Fault-Tolerance.html">09 — Fault Tolerance</a></td><td>Distinguish a task retry from an application restart.</td><td>Lineage, shuffle loss, commit protocols, and idempotency.</td></tr>
+                                <tr><td><a href="guides/10-Cluster-Resource-Tuning.html">10 — Cluster Resource Tuning</a></td><td>Calculate one worker's usable cores and memory.</td><td>Executor sizing, dynamic allocation, and cost.</td></tr>
+                                <tr><td><a href="guides/11-Debugging-Monitoring.html">11 — Debugging &amp; Monitoring</a></td><td>Start from a symptom and collect evidence.</td><td>Spark UI, event logs, JVM/Python diagnostics, and runbooks.</td></tr>
+                                <tr><td><a href="guides/12-Architecture-Design-Tradeoffs.html">12 — Architecture Trade-offs</a></td><td>State latency, throughput, freshness, reliability, and cost needs.</td><td>Batch/stream design, lakehouse, CDC, governance, and platform choices.</td></tr>
+                                <tr><td><a href="guides/13-Scenario-Based-System-Design.html">13 — Scenario System Design</a></td><td>Answer requirements before choosing components.</td><td>Scale, backfill, skew, failure windows, and operational decisions.</td></tr>
+                                <tr><td><a href="guides/14-Interview-Question-Bank.html">14 — Interview Question Bank</a></td><td>Explain concepts in your own words with one example.</td><td>Production caveats, follow-up questions, and senior-level design.</td></tr>
+                                <tr><td><a href="guides/15-Hands-On-Labs-and-Capstone.html">15 — Hands-on Labs</a></td><td>Run one lab and predict its expected result.</td><td>Tests, Spark UI evidence, replay, and the capstone platform.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h2 id="mermaid-diagram-guidance">4. Mermaid Diagrams</h2>
+                    <p>Mermaid is used for flows where arrows and decision points explain a concept more clearly than a paragraph. The diagrams are embedded as Mermaid source in the HTML and rendered in the browser. When the Mermaid module cannot be loaded, the source remains visible as readable text so the guide is still usable offline.</p>
+                    <p>The new diagrams focus on five important flows:</p>
+                    <ul>
+                        <li><a href="guides/01-Core-Architecture.html#1-the-big-picture">Core architecture:</a> application, driver, cluster manager, and executors.</li>
+                        <li><a href="guides/03-Partitioning-Shuffling.html#5-shuffle-mechanics-what-actually-happens-on-the-wire">Shuffle flow:</a> map tasks, key-based routing, and reduce-side aggregation.</li>
+                        <li><a href="guides/04-Joins.html#3-physical-join-strategies-how-spark-actually-executes-it">Join strategy:</a> broadcast, shuffle-based joins, and runtime adaptation.</li>
+                        <li><a href="guides/07-Spark-SQL-Catalyst-Internals.html#2-the-main-query-compilation-and-execution-steps">Catalyst planning:</a> analysis, optimization, physical planning, and execution.</li>
+                        <li><a href="guides/08-Structured-Streaming.html#2-the-programming-model-and-execution-engine">Streaming lifecycle:</a> source, trigger, state, checkpoint, output, and sink.</li>
+                    </ul>
+                    <p>Mermaid documentation: <a href="https://mermaid.js.org/config/usage.html" rel="noopener noreferrer" target="_blank">official Mermaid usage guide</a>.</p>
+
+                    <h2 id="hands-on-lab-guidance">5. How to Use the Labs</h2>
+                    <p>Each lab should be treated as an experiment, not as a timing contest. Before running it, read the goal and expected observations. After running it, compare the output to the expected result and inspect the physical plan or Spark UI evidence that explains why it happened.</p>
+                    <ol>
+                        <li><strong>Batch ETL:</strong> trace one accepted row and one quarantined row through parsing and validation.</li>
+                        <li><strong>Join performance:</strong> compare result cardinality first, then physical operators and task distribution.</li>
+                        <li><strong>Reliable batch:</strong> understand the business-date partition and the storage transaction boundary; do not assume generic Parquet overwrite is atomic on every object store.</li>
+                        <li><strong>Structured Streaming:</strong> track event time, watermark progress, checkpoint reuse, and the late-event behavior.</li>
+                        <li><strong>Debugging:</strong> compare max, median, and p95 task metrics and distinguish one skewed task from a cluster-wide bottleneck.</li>
+                    </ol>
+                    <p>Open the <a href="labs/index.html">Practical Labs portal</a> for project instructions and source files.</p>
+
+                    <h2 id="version-and-validation-notes">6. Version and Validation Notes</h2>
+                    <p>The guide baseline is Apache Spark 4.3.0, with a separate Spark 3.5.x compatibility path. Version-sensitive features must still be checked against the deployed Spark distribution, language binding, connector, table format, and cluster manager. In particular, Real-time Mode features and APIs are not identical across Scala/Java and PySpark.</p>
+                    <p>Static review checks document structure, local references, in-page anchors, and the presence of Mermaid blocks. A static check is not a substitute for executing every PySpark example in the target runtime. Record the Spark/Python/Java versions and cluster settings whenever you report a lab result.</p>
+                    <ul>
+                        <li><a href="https://spark.apache.org/news/" rel="noopener noreferrer" target="_blank">Apache Spark release news</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/" rel="noopener noreferrer" target="_blank">Apache Spark 4.3.0 documentation</a></li>
+                        <li><a href="https://spark.apache.org/docs/4.3.0/streaming/real-time-mode.html" rel="noopener noreferrer" target="_blank">Spark 4.3.0 Real-time Mode reference</a></li>
+                    </ul>
+
+                    <h2 id="quality-checklist">7. Learning and Quality Checklist</h2>
+                    <ul>
+                        <li>Every major concept has a plain-language definition and a reason it matters.</li>
+                        <li>At least one small example is available before the advanced implementation details.</li>
+                        <li>Important diagrams explain data flow, control flow, or decision points.</li>
+                        <li>Code examples state the expected result and any runtime assumptions.</li>
+                        <li>Performance advice asks the reader to measure and inspect a plan instead of blindly applying configuration values.</li>
+                        <li>Reliability claims identify source replay, checkpoint, sink commit, and idempotency boundaries.</li>
+                        <li>Version-specific behavior links to version-matched official documentation.</li>
+                    </ul>
+                </article>
+            </div>
+        </main>
+
+    </div>
+    <script defer="" src="assets/app.js"></script>
+</body>
+
+</html>
