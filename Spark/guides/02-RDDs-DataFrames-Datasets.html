@@ -1,4 +1,3 @@
-<!doctype html>
 <!DOCTYPE html>
 
 <html data-theme="databricks" lang="en">
@@ -133,9 +132,9 @@
                     <h3 id="12-common-execution-model">1.2 Common execution model</h3>
                     <p>All three APIs are lazy with respect to distributed transformations. You build a lineage or
                         logical plan; an action or write starts execution. The scheduler still divides work into jobs,
-                        stages, and tasks. Read <a href="01-Core-Architecture.html">01-Core-Architecture.md</a> for the
+                        stages, and tasks. Read <a href="01-Core-Architecture.html">01-Core-Architecture.html</a> for the
                         full lifecycle and <a
-                            href="07-Spark-SQL-Catalyst-Internals.html">07-Spark-SQL-Catalyst-Internals.md</a> for query
+                            href="07-Spark-SQL-Catalyst-Internals.html">07-Spark-SQL-Catalyst-Internals.html</a> for query
                         planning.</p>
                     <hr />
                     <h2 id="2-sparksession-and-a-reproducible-starting-point">2. SparkSession and a Reproducible
@@ -606,7 +605,7 @@ joined = (
                         <code>right</code>/<code>right_outer</code>, <code>full</code>/<code>outer</code>,
                         <code>left_semi</code>, and <code>left_anti</code>. Use <code>crossJoin()</code> only when a
                         Cartesian product is intended. Understand NULL semantics, duplicates, cardinality, and physical
-                        strategies before optimizing; see <a href="04-Joins.html">04-Joins.md</a>.</p>
+                        strategies before optimizing; see <a href="04-Joins.html">04-Joins.html</a>.</p>
                     <h3 id="92-union">9.2 Union</h3>
                     <pre data-language="python"><code class="language-python">combined = df_a.unionByName(df_b, allowMissingColumns=True)
 </code></pre>
@@ -935,7 +934,7 @@ query = (
 </code></pre>
                     <p>Understand output modes, triggers, watermarks, state, replay, checkpoint compatibility, and sink
                         guarantees before production. The full guide is <a
-                            href="08-Structured-Streaming.html">08-Structured-Streaming.md</a>.</p>
+                            href="08-Structured-Streaming.html">08-Structured-Streaming.html</a>.</p>
                     <hr />
                     <h2 id="18-common-pyspark-patterns">18. Common PySpark Patterns</h2>
                     <h3 id="181-incremental-latest-record-pipeline">18.1 Incremental latest-record pipeline</h3>
