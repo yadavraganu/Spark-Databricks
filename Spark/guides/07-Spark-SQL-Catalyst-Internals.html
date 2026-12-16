@@ -1,4 +1,3 @@
-<!doctype html>
 <!DOCTYPE html>
 
 <html data-theme="databricks" lang="en">
@@ -124,37 +123,31 @@
                                                 iterate in batches, planning may consider multiple alternatives, code
                                                 generation applies only to supported operators, and Adaptive Query
                                                 Execution can revise eligible parts of the plan during execution.</p>
-                                        <pre><code>SQL string / DataFrame API calls
-        │
-        ▼
-┌─────────────────────┐
-│  1. ANALYSIS        │  Unresolved Logical Plan → Resolved Logical Plan
-└─────────────────────┘
-        │
-        ▼
-┌─────────────────────┐
-│  2. LOGICAL         │  Resolved Logical Plan → Optimized Logical Plan
-│     OPTIMIZATION    │
-└─────────────────────┘
-        │
-        ▼
-┌─────────────────────┐
-│  3. PHYSICAL        │  Optimized Logical Plan → one or more Physical Plans
-│     PLANNING        │  → best Physical Plan chosen (cost model)
-└─────────────────────┘
-        │
-        ▼
-┌──────────────────────────────────────────────┐
-│  EXECUTION                                    │
-│  Physical operators run as Spark tasks.       │
-│  Supported subtrees may use whole-stage       │
-│  code generation; other operators use        │
-│  their applicable execution path.             │
-└──────────────────────────────────────────────┘
-        │
-        ▼
-     RDD / task execution
-</code></pre>
+                                        
+                                        <pre class="mermaid">flowchart TD
+  SQL["SQL or DataFrame API"] --> Unresolved["Unresolved logical plan"]
+  Unresolved --> Analysis["Analysis: resolve tables, columns, and types"]
+  Analysis --> Optimized["Logical optimization: rewrite the plan"]
+  Optimized --> Physical["Physical planning: generate execution strategies"]
+  Physical --> Chosen["Chosen physical plan"]
+  Chosen --> Runtime["Execute tasks across partitions"]
+  Runtime --> AQE["AQE can adapt supported parts using runtime statistics"]
+  AQE -.-> Runtime
+</pre>
+                                        <p><strong>Read the stages from top to bottom:</strong> Spark first understands what you asked for, then rewrites the logical work, then decides which physical operators can perform it. Only after planning does the distributed execution run. Adaptive Query Execution (AQE) can revise supported plan choices after it has runtime statistics.</p>
+                                        <h3>Follow one SQL query through the planner</h3>
+                                        <pre><code class="language-sql">SELECT customer_id, SUM(amount) AS total_amount
+FROM orders
+WHERE amount &gt; 0
+GROUP BY customer_id</code></pre>
+                                        <ol>
+                                          <li><strong>Analysis:</strong> Spark resolves <code>orders</code> to a catalog table or data source, checks that the columns exist, and resolves the aggregate function and data types.</li>
+                                          <li><strong>Logical optimization:</strong> Spark can push the filter toward the data source and remove columns that are not needed by the query.</li>
+                                          <li><strong>Physical planning:</strong> Spark chooses scan, filter, partial aggregation, exchange, and final aggregation operators that can execute the request.</li>
+                                          <li><strong>Execution:</strong> tasks process input partitions. A shuffle may bring equal <code>customer_id</code> values together before the final aggregate.</li>
+                                          <li><strong>Verification:</strong> use <code>explain("formatted")</code> to inspect the plan, then compare it with the executed plan and Spark UI because AQE may change the runtime plan.</li>
+                                        </ol>
+
                                         <p>Each phase is built on the same underlying mechanism: a <strong>tree of
                                                         nodes</strong> (the plan) and a set of <strong>rules</strong>
                                                 that pattern-match on parts of that tree and rewrite them. Catalyst

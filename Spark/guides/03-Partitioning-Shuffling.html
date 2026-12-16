@@ -323,6 +323,40 @@
                         partition can depend on data from many/all input partitions (<code>groupByKey</code>,
                         <code>join</code>, <code>distinct</code>, <code>repartition</code>, any aggregation requiring
                         grouping by key). Understanding its internal steps explains most shuffle-related tuning:</p>
+                    <pre class="mermaid">flowchart LR
+  subgraph MapTasks["Map side: read input partitions"]
+    M1["Map task 1"]
+    M2["Map task 2"]
+  end
+  subgraph Shuffle["Shuffle: route records by key"]
+    P1["Target partition for Pune"]
+    P2["Target partition for Mumbai"]
+  end
+  subgraph Reduce["Reduce side"]
+    R1["Sum Pune amounts"]
+    R2["Sum Mumbai amounts"]
+  end
+  M1 -->|Pune rows| P1
+  M1 -->|Mumbai rows| P2
+  M2 -->|Pune rows| P1
+  P1 --> R1
+  P2 --> R2
+</pre>
+                    <p><strong>Read this as a data-movement diagram:</strong> every map task can produce records for more than one target partition. During the shuffle, Spark routes each key to the target partition responsible for that key. The downstream task then combines the values. The diagram shows two keys for clarity; a real job may have hundreds or thousands of target partitions.</p>
+                    <h3>A tiny example: why grouping causes a shuffle</h3>
+                    <p>Suppose two input partitions contain <code>(Pune, 100)</code>, <code>(Mumbai, 200)</code>, <code>(Pune, 50)</code>, and <code>(Mumbai, 70)</code>. The Pune rows may start on different executors. To calculate one total per city, Spark must bring the Pune values together and do the same for Mumbai.</p>
+                    <pre><code class="language-python">from pyspark.sql import functions as F
+
+df = spark.createDataFrame(
+    [("Pune", 100), ("Mumbai", 200), ("Pune", 50), ("Mumbai", 70)],
+    ["city", "amount"]
+)
+totals = df.groupBy("city").agg(F.sum("amount").alias("total"))
+totals.explain("formatted")
+totals.show()</code></pre>
+                    <p>The formatted plan commonly contains an <code>Exchange</code> operator between partial aggregation and final aggregation. That is the plan-level clue that Spark redistributes the grouped data.</p>
+                    <p><strong>Expected result:</strong> Pune = <code>150</code>; Mumbai = <code>270</code>. A shuffle is not a bug here: it is the work required to combine values that began in different partitions.</p>
+
                     <ol>
                         <li><strong>Map (write) side:</strong> each task in the upstream stage writes its output
                             records, bucketed by target partition (via the partitioner), to local disk as

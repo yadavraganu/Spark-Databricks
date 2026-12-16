@@ -170,6 +170,36 @@
                         type support them. The choice depends on estimated or runtime sizes, statistics, hints,
                         configuration, and whether the required build side is legal. This is the layer where most tuning
                         actually happens.</p>
+                    <pre class="mermaid">flowchart TD
+  Start["Spark plans a join"] --> Equi{"Is it an equality join?"}
+  Equi -->|Yes| Small{"Can one side be safely broadcast?"}
+  Small -->|Yes, and join type supports it| Broadcast["Broadcast Hash Join"]
+  Small -->|No| Shuffle["Shuffle both sides by join key"]
+  Shuffle --> Sort["Sort or build hash tables per partition"]
+  Sort --> Strategy["Sort-Merge Join or Shuffle Hash Join"]
+  Equi -->|No| NonEqui["Nested-loop or another supported strategy"]
+  Broadcast --> Check["Inspect the physical plan"]
+  Strategy --> Check
+  NonEqui --> Check
+  Check --> AQE["AQE may adapt some plans at runtime"]
+</pre>
+                    <p><strong>Use the diagram as a decision aid, not a guarantee:</strong> the join type, equality condition, estimated size, statistics, and runtime settings all affect the available strategies. Confirm the actual operator with <code>explain("formatted")</code> and the executed plan in the Spark UI.</p>
+                    <h3>A tiny example: join customers to orders</h3>
+                    <p>Assume the customer table contains Asha (1), Ben (2), and Chen (3). The order table contains order 101 for customer 1, order 102 for customer 1, and order 103 for customer 4. The example deliberately includes two orders for one customer and one order with no matching customer.</p>
+                    <pre><code class="language-python">customers = spark.createDataFrame(
+    [(1, "Asha"), (2, "Ben"), (3, "Chen")],
+    ["customer_id", "customer_name"]
+)
+orders = spark.createDataFrame(
+    [(101, 1), (102, 1), (103, 4)],
+    ["order_id", "customer_id"]
+)
+
+joined = customers.join(orders, "customer_id", "left")
+joined.orderBy("customer_id", "order_id").show()
+joined.explain("formatted")</code></pre>
+                    <p><strong>Expected result:</strong> Asha appears twice because she has two orders. Ben and Chen remain in the left join with <code>null</code> order columns. Order 103 is not returned because customer 4 is not on the left side. This is why checking duplicate keys and join cardinality is a correctness step—not just a performance step.</p>
+
                     <h3 id="31-broadcast-hash-join">3.1 Broadcast Hash Join</h3>
                     <ul>
                         <li>One side (the build side) is materialized by a <code>BroadcastExchange</code>, distributed

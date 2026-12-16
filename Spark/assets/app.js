@@ -61,6 +61,25 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.querySelectorAll('.sidebar a').forEach(a=>a.addEventListener('click',()=>body.classList.remove('nav-open')));
 
 
+  // Render Mermaid diagrams only on pages that contain them. If the CDN is
+  // unavailable (for example, when reading offline), the source remains visible.
+  const mermaidNodes=[...document.querySelectorAll('.markdown-body pre.mermaid')];
+  if(mermaidNodes.length){
+    import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')
+      .then(({default:mermaid})=>{
+        mermaid.initialize({
+          startOnLoad:false,
+          securityLevel:'strict',
+          theme:'base',
+          flowchart:{useMaxWidth:true,htmlLabels:false,curve:'basis'},
+          sequence:{useMaxWidth:true}
+        });
+        return mermaid.run({nodes:mermaidNodes});
+      })
+      .catch(()=>mermaidNodes.forEach(node=>node.classList.add('mermaid-fallback')));
+  }
+
+
   // Improve long-form reading: emphasize takeaway paragraphs, label reference sections,
   // wrap any future tables, and add a copy action to each code sample.
   document.querySelectorAll('.markdown-body h2, .markdown-body h3').forEach(h=>{
@@ -97,7 +116,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     field.remove();
     return ok;
   }
-  document.querySelectorAll('.markdown-body pre').forEach(pre=>{
+  document.querySelectorAll('.markdown-body pre:not(.mermaid)').forEach(pre=>{
     const code=pre.querySelector('code');
     if(!code || pre.querySelector('.code-copy')) return;
     const button=document.createElement('button');
