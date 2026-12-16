@@ -173,9 +173,29 @@
                         that table produces a <strong>result table</strong> that is updated as rows arrive. What
                         actually leaves the engine to the sink on each trigger depends on the <strong>output
                             mode</strong> (§4).</p>
-                    <pre><code>Input stream            Unbounded Input Table          Query (DataFrame ops)        Result Table          Sink
- (Kafka, files)   ──►   rows appended over time   ──►  select / agg / join   ──►   (conceptual)   ──►  per output mode
-</code></pre>
+                    
+                    <pre class="mermaid">flowchart LR
+  Source["Kafka or file source"] --> Trigger["Trigger selects new input"]
+  Trigger --> Plan["DataFrame query plan"]
+  Plan --> State["State store for stateful operators"]
+  State --> Output["Output mode: append, update, or complete"]
+  Output --> Sink["Configured sink"]
+  Checkpoint["Checkpoint: offsets, commits, and state metadata"] <--> Trigger
+  Checkpoint <--> State
+  Sink --> Progress["Successful batch progress"]
+  Progress --> Checkpoint
+</pre>
+                    <p><strong>How to read the diagram:</strong> each trigger processes the newly available input. A stateless query may not need keyed operator state, while aggregations and deduplication keep state across triggers. The checkpoint records the progress and recovery information required to resume the query. The sink's own commit behavior still matters for end-to-end delivery guarantees.</p>
+                    <h3>A simple event-time timeline</h3>
+                    <p>Imagine a five-minute window from <code>10:00</code> to <code>10:05</code> with a five-minute watermark delay. Events arrive with event times <code>10:01</code> and <code>10:03</code>. The window is not ready to be finalized just because the wall clock has passed 10:05; Spark waits for observed event-time progress.</p>
+                    <ol>
+                      <li><strong>Initial events arrive:</strong> Spark stores partial totals for the <code>10:00–10:05</code> window and the relevant key.</li>
+                      <li><strong>Later event time is observed:</strong> a record with event time <code>10:20</code> advances the maximum observed event time. The watermark can move forward based on that progress and the configured delay.</li>
+                      <li><strong>Old window becomes eligible:</strong> when the watermark passes the window's end according to Spark's watermark rules, append-mode aggregation can emit the finalized result and clean eligible state.</li>
+                      <li><strong>An older event arrives afterwards:</strong> an event for <code>10:02</code> may be considered too late and excluded. The exact progress is batch-based; inspect query progress and state metrics rather than assuming the watermark changes at a wall-clock instant.</li>
+                    </ol>
+                    <p><strong>Key distinction:</strong> event time comes from the event itself; processing time is when Spark handles the record. A watermark is a policy for managing late data and state growth, not a promise that every late event is retained or that every sink writes exactly once.</p>
+
                     <h3 id="22-a-minimal-but-realistic-query">2.2 A minimal but realistic query</h3>
                     <pre data-language="python"><code class="language-python">from pyspark.sql import functions as F
 from pyspark.sql.types import StructType, StructField, StringType, DoubleType, TimestampType
